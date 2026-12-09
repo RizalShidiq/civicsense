@@ -1,0 +1,25 @@
+# ==============================================================================
+# CivicSense Web Security Rules (.htaccess)
+# ==============================================================================
+
+Options -Indexes -MultiViews
+
+# Deny access to dotfiles, environment files, SQL dumps, logs, and composer files
+<FilesMatch "(^\.|\.(env|sql|log|bak|zip|md|json|lock|sh|yml|yaml)$)">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Security Headers
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(self), camera=(self), microphone=()"
+    Header always unset X-Powered-By
+</IfModule>

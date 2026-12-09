@@ -1,0 +1,42 @@
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Uploaded user media & runtime logs (keep folder structure & .htaccess)
+web/uploads/reports/*
+!web/uploads/reports/.gitkeep
+!web/uploads/reports/processed/
+!web/uploads/reports/thumbnails/
+web/uploads/reports/processed/*
+!web/uploads/reports/processed/.gitkeep
+web/uploads/reports/thumbnails/*
+!web/uploads/reports/thumbnails/.gitkeep
+web/uploads/profiles/*
+!web/uploads/profiles/.gitkeep
+*.log
+error_log
+
+# PHP / Composer
+web/vendor/
+
+# Flutter / Dart
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/.packages
+mobile/.pub-cache/
+mobile/.pub/
+mobile/build/
+mobile/android/local.properties
+mobile/ios/Pods/
+
+# IDE & OS
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+*.zip

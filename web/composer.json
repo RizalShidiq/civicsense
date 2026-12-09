@@ -1,0 +1,17 @@
+{
+    "name": "istn-unity-lab/civicsense-web",
+    "description": "CivicSense Unified Web Command Center, REST API, WhatsApp AI Bot, and Privacy Pipeline",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.0",
+        "ext-pdo": "*",
+        "ext-curl": "*",
+        "ext-json": "*",
+        "ext-fileinfo": "*",
+        "ext-gd": "*"
+    },
+    "scripts": {
+        "seed": "php bin/seed_demo.php"
+    }
+}
