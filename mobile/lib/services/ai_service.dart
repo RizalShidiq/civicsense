@@ -182,11 +182,11 @@ class AIService {
   Map<String, dynamic> _ensureRequiredStructure(Map<String, dynamic> data) {
     final result = Map<String, dynamic>.from(data);
     result['contextual_description'] ??= 'No description available';
-    result['objects'] = result['objects'] is List ? result['objects'] : [];
-    result['persons'] = result['persons'] is List ? result['persons'] : [];
-    result['technical'] = result['technical'] is Map ? result['technical'] : {};
-    result['historical'] = result['historical'] is Map ? result['historical'] : {};
-    result['relationships'] = result['relationships'] is List ? result['relationships'] : [];
+    result['objects'] = result['objects'] is List ? result['objects'] : <dynamic>[];
+    result['persons'] = result['persons'] is List ? result['persons'] : <dynamic>[];
+    result['technical'] = result['technical'] is Map ? result['technical'] : <String, dynamic>{};
+    result['historical'] = result['historical'] is Map ? result['historical'] : <String, dynamic>{};
+    result['relationships'] = result['relationships'] is List ? result['relationships'] : <dynamic>[];
 
     // Normalize legacy `significance` key into `historical_significance` if returned
     final hist = Map<String, dynamic>.from(result['historical'] as Map<dynamic, dynamic>);

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../config/app_colors.dart';
-import '../config/app_localizations.dart';
 import '../services/storage_service.dart';
 import '../models/analysis_model.dart';
 import '../models/notes_model.dart';
@@ -23,7 +22,6 @@ class _HistoryScreenState extends State<HistoryScreen> with SingleTickerProvider
   List<NotesModel> _notes = [];
   List<dynamic> _allItems = []; // Combined and sorted
   bool _isLoading = true;
-  final String _sortBy = 'date'; // date, type
   String _filterBy = 'all'; // all, synced, offline
 
   @override
@@ -54,8 +52,8 @@ class _HistoryScreenState extends State<HistoryScreen> with SingleTickerProvider
       // Combine and sort
       List<dynamic> allItems = [...analyses, ...notes];
       allItems.sort((a, b) {
-        DateTime dateA = a is AnalysisModel ? a.timestamp : a.createdAt;
-        DateTime dateB = b is AnalysisModel ? b.timestamp : b.createdAt;
+        final DateTime dateA = a is AnalysisModel ? a.timestamp : (a as NotesModel).createdAt;
+        final DateTime dateB = b is AnalysisModel ? b.timestamp : (b as NotesModel).createdAt;
         return dateB.compareTo(dateA); // Newest first
       });
 
@@ -77,8 +75,6 @@ class _HistoryScreenState extends State<HistoryScreen> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    final localizations = AppLocalizations.of(context);
-
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
