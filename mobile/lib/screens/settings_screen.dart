@@ -319,15 +319,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     bool isSelected = _currentLanguage == code;
 
     return ListTile(
-      leading: Radio<String>(
-        value: code,
-        groupValue: _currentLanguage,
-        activeColor: AppColors.primary,
-        onChanged: (value) {
-          if (value != null) {
-            Navigator.pop(context, value);
-          }
-        },
+      leading: Icon(
+        isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+        color: isSelected ? AppColors.primary : Colors.grey[600],
       ),
       title: Text(
         nativeName,
