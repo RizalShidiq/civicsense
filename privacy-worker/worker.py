@@ -16,6 +16,7 @@ import signal
 import sys
 import time
 from typing import Any
+from urllib.parse import urljoin
 
 import cv2
 import numpy as np
@@ -38,7 +39,13 @@ def _get_env_int(name: str, default: int, minimum: int, maximum: int) -> int:
 
 class PrivacyWorker:
     def __init__(self) -> None:
-        self.api_base = os.getenv("CIVICSENSE_API_URL", "http://web").rstrip("/")
+        # Prefer Vercel's injected service binding (WEB_URL), falling back to Docker/local env
+        raw_base = (
+            os.getenv("WEB_URL")
+            or os.getenv("CIVICSENSE_API_URL")
+            or "http://web"
+        ).strip()
+        self.api_base = raw_base.rstrip("/")
         self.worker_key = os.getenv("PRIVACY_WORKER_API_KEY", "").strip()
         self.poll_interval = _get_env_int("POLL_INTERVAL_SECONDS", 5, 2, 300)
         self.batch_limit = _get_env_int("BATCH_LIMIT", 10, 1, 50)
@@ -48,11 +55,10 @@ class PrivacyWorker:
         self.running = True
 
         if not self.worker_key or self.worker_key.startswith("replace-with"):
-            logger.error(
+            raise RuntimeError(
                 "PRIVACY_WORKER_API_KEY is missing or still set to a placeholder. "
-                "Set a strong key in .env before running the privacy worker."
+                "Set a strong key in environment variables before running the privacy worker."
             )
-            sys.exit(1)
 
         self.session = requests.Session()
         self.session.headers.update({"X-Worker-Key": self.worker_key})
@@ -68,11 +74,14 @@ class PrivacyWorker:
         logger.info("Shutdown signal received; finishing current cycle.")
         self.running = False
 
+    def _build_url(self, relative_path: str) -> str:
+        return urljoin(f"{self.api_base}/", relative_path.lstrip("/"))
+
     def _safe_media_url(self, media_path: str) -> str:
         clean = media_path.lstrip("/")
         if not clean or ".." in clean.split("/") or not clean.startswith("uploads/"):
             raise ValueError(f"Unsafe media_path rejected: {media_path!r}")
-        return f"{self.api_base}/{clean}"
+        return self._build_url(clean)
 
     def _download_image(self, media_path: str) -> np.ndarray:
         url = self._safe_media_url(media_path)
@@ -141,7 +150,7 @@ class PrivacyWorker:
         has_faces: bool = False,
         error_message: str | None = None,
     ) -> None:
-        endpoint = f"{self.api_base}/api/privacy/upload_blurred.php"
+        endpoint = self._build_url("api/privacy/upload_blurred.php")
 
         if error_message is not None:
             resp = self.session.post(
@@ -186,7 +195,7 @@ class PrivacyWorker:
         resp.raise_for_status()
 
     def process_batch(self) -> int:
-        poll_url = f"{self.api_base}/api/privacy/pending_images.php"
+        poll_url = self._build_url("api/privacy/pending_images.php")
         resp = self.session.get(poll_url, params={"limit": self.batch_limit}, timeout=15)
         resp.raise_for_status()
         payload = resp.json()
@@ -257,7 +266,11 @@ class PrivacyWorker:
 
 
 def main() -> None:
-    worker = PrivacyWorker()
+    try:
+        worker = PrivacyWorker()
+    except RuntimeError as exc:
+        logger.error("%s", exc)
+        sys.exit(1)
     signal.signal(signal.SIGINT, worker.stop)
     signal.signal(signal.SIGTERM, worker.stop)
     worker.run_forever()

@@ -30,6 +30,10 @@ RUN sed -i 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf 
     } > /etc/apache2/conf-available/civicsense-security.conf \
     && a2enconf civicsense-security
 
+# Bind Apache dynamically to $PORT (defaults to 80) for Vercel Container Runtime & Docker Compose
+RUN printf '#!/bin/sh\nset -e\nPORT="${PORT:-80}"\nsed -ri "s/Listen [0-9]+/Listen ${PORT}/" /etc/apache2/ports.conf\nsed -ri "s/<VirtualHost \\*:[0-9]+>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf\nexec apache2-foreground\n' > /usr/local/bin/civicsense-entrypoint.sh \
+    && chmod +x /usr/local/bin/civicsense-entrypoint.sh
+
 WORKDIR /var/www/html
 COPY . /var/www/html
 
@@ -39,4 +43,6 @@ RUN chown -R www-data:www-data /var/www/html/uploads \
 EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD curl -fsS http://localhost/api/health.php || exit 1
+    CMD sh -c 'curl -fsS "http://localhost:${PORT:-80}/api/health.php" || exit 1'
+
+CMD ["/usr/local/bin/civicsense-entrypoint.sh"]

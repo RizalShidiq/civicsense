@@ -27,7 +27,12 @@ define('DB_CHARSET', 'utf8mb4');
 
 define('APP_ENV', strtolower((string) env('APP_ENV', 'production')));
 define('APP_SECRET', trim((string) env('APP_SECRET', '')));
-define('APP_URL', rtrim((string) env('APP_URL', 'http://localhost:8080'), '/'));
+$resolvedAppUrl = trim((string) env('APP_URL', ''));
+if ($resolvedAppUrl === '') {
+    $vercelHost = trim((string) (env('VERCEL_PROJECT_PRODUCTION_URL', '') ?: env('VERCEL_URL', '')));
+    $resolvedAppUrl = $vercelHost !== '' ? ('https://' . $vercelHost) : 'http://localhost:8080';
+}
+define('APP_URL', rtrim($resolvedAppUrl, '/'));
 define('APP_DEBUG', (bool) env('APP_DEBUG', false));
 
 define('UPLOAD_MAX_SIZE', 50 * 1024 * 1024); // 50 MB

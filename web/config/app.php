@@ -13,8 +13,10 @@ if (PHP_SAPI !== 'cli' && realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? ''))
 }
 
 if (session_status() === PHP_SESSION_NONE) {
+    $forwardedProto = strtolower(trim(explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]));
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || (($_SERVER['SERVER_PORT'] ?? 80) == 443);
+        || (($_SERVER['SERVER_PORT'] ?? 80) == 443)
+        || $forwardedProto === 'https';
 
     session_set_cookie_params([
         'lifetime' => 0,
