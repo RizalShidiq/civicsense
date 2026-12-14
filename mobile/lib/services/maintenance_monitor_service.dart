@@ -27,7 +27,7 @@ class MaintenanceMonitorService {
 
   void startMonitoring() {
     _timer?.cancel();
-    Future.delayed(const Duration(milliseconds: 800), () {
+    Future<void>.delayed(const Duration(milliseconds: 800), () {
       _checkMaintenanceStatus();
     });
     _timer = Timer.periodic(const Duration(seconds: 15), (_) {
@@ -73,8 +73,8 @@ class MaintenanceMonitorService {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (context.mounted) {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(
+        Navigator.of(context).pushAndRemoveUntil<void>(
+          MaterialPageRoute<void>(
             builder: (_) => MaintenanceScreen(maintenance: maintenance),
             settings: const RouteSettings(name: '/maintenance'),
           ),
@@ -90,8 +90,8 @@ class MaintenanceMonitorService {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (context.mounted) {
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(
+        Navigator.of(context).pushAndRemoveUntil<void>(
+          MaterialPageRoute<void>(
             builder: (_) => const SplashScreen(),
             settings: const RouteSettings(name: '/splash'),
           ),

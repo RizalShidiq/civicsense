@@ -80,8 +80,8 @@ class _SetupApiScreenState extends State<SetupApiScreen> {
 
       await StorageService.setFirstLaunch(false);
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const CameraScreen()),
+      Navigator.of(context).pushReplacement<void, void>(
+        MaterialPageRoute<void>(builder: (_) => const CameraScreen()),
       );
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -197,8 +197,8 @@ class _SetupApiScreenState extends State<SetupApiScreen> {
                       await ServerConfig.setBackendBaseUrl(url);
                     }
                     if (!mounted) return;
-                    await Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const AuthScreen()),
+                    await Navigator.of(context).push<bool>(
+                      MaterialPageRoute<bool>(builder: (_) => const AuthScreen()),
                     );
                   },
             icon: const Icon(Icons.login),

@@ -229,9 +229,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _getSyncStatusText() {
     if (_syncStatus.isEmpty) return 'Loading...';
 
-    bool hasConnection = _syncStatus['has_connection'] ?? false;
-    int pendingItems = _syncStatus['pending_items'] ?? 0;
-    String? lastSync = _syncStatus['last_sync'];
+    final bool hasConnection = (_syncStatus['has_connection'] as bool?) ?? false;
+    final int pendingItems = (_syncStatus['pending_items'] as int?) ?? 0;
+    final String? lastSync = _syncStatus['last_sync'] as String?;
 
     if (!hasConnection) {
       return 'Offline - $pendingItems items pending';
@@ -344,7 +344,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _openAuthScreen() async {
     final signedIn = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => const AuthScreen()),
+      MaterialPageRoute<bool>(builder: (_) => const AuthScreen()),
     );
     if (signedIn == true) {
       _loadSettings();
@@ -387,9 +387,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _manageApiKeys() async {
-    await Navigator.push(
+    await Navigator.push<void>(
       context,
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder: (context) => const ApiKeyManagementScreen(),
       ),
     );
@@ -459,7 +459,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _performSync() async {
-    showDialog(
+    showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (context) => const Center(
@@ -474,9 +474,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(result['message'] ?? 'Sync completed'),
+          content: Text(result['message']?.toString() ?? 'Sync completed'),
           backgroundColor:
-              result['success'] ? AppColors.success : AppColors.error,
+              result['success'] == true ? AppColors.success : AppColors.error,
         ),
       );
 

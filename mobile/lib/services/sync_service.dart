@@ -31,7 +31,9 @@ class SyncService {
         bool syncSuccess = false;
 
         if (item['type'] == 'analysis' && item['data'] is Map) {
-          final analysis = AnalysisModel.fromJson(Map<String, dynamic>.from(item['data']));
+          final analysis = AnalysisModel.fromJson(
+            Map<String, dynamic>.from(item['data'] as Map<dynamic, dynamic>),
+          );
           syncSuccess = await _backendService.saveAnalysis(analysis);
           if (syncSuccess) {
             final updated = analysis.copyWith(
@@ -41,7 +43,9 @@ class SyncService {
             await StorageService.saveAnalysisLocally(updated);
           }
         } else if (item['type'] == 'notes' && item['data'] is Map) {
-          final notes = NotesModel.fromJson(Map<String, dynamic>.from(item['data']));
+          final notes = NotesModel.fromJson(
+            Map<String, dynamic>.from(item['data'] as Map<dynamic, dynamic>),
+          );
           syncSuccess = await _backendService.saveNotes(notes);
           if (syncSuccess) {
             final updated = notes.copyWith(syncStatus: 'complete');

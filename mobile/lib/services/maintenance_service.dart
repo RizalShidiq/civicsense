@@ -41,7 +41,10 @@ class MaintenanceService {
     try {
       final cached = StorageService.getString(_maintenanceKey);
       if (cached != null && cached.isNotEmpty) {
-        return MaintenanceModel.fromJson(jsonDecode(cached));
+        final decoded = jsonDecode(cached);
+        if (decoded is Map) {
+          return MaintenanceModel.fromJson(Map<String, dynamic>.from(decoded));
+        }
       }
     } catch (_) {}
     return MaintenanceModel(isActive: false, message: '');

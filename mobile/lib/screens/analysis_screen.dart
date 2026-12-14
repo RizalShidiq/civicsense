@@ -79,8 +79,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       );
       if (!mounted) return;
 
-      if (aiResult['success'] == true) {
-        Map<String, dynamic> data = aiResult['data'];
+      if (aiResult['success'] == true && aiResult['data'] is Map) {
+        final data = Map<String, dynamic>.from(
+          aiResult['data'] as Map<dynamic, dynamic>,
+        );
 
         // Create metadata
         MetadataModel metadata = MetadataModel(
@@ -93,37 +95,44 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
         // Parse objects
         List<ObjectIdentification>? objects;
-        if (data['objects'] != null) {
-          objects = (data['objects'] as List)
-              .map((e) => ObjectIdentification.fromJson(e))
+        if (data['objects'] is List) {
+          objects = (data['objects'] as List<dynamic>)
+              .whereType<Map<dynamic, dynamic>>()
+              .map((e) => ObjectIdentification.fromJson(Map<String, dynamic>.from(e)))
               .toList();
         }
 
         // Parse persons
         List<PersonRecognition>? persons;
-        if (data['persons'] != null) {
-          persons = (data['persons'] as List)
-              .map((e) => PersonRecognition.fromJson(e))
+        if (data['persons'] is List) {
+          persons = (data['persons'] as List<dynamic>)
+              .whereType<Map<dynamic, dynamic>>()
+              .map((e) => PersonRecognition.fromJson(Map<String, dynamic>.from(e)))
               .toList();
         }
 
         // Parse technical
         TechnicalDetails? technical;
-        if (data['technical'] != null) {
-          technical = TechnicalDetails.fromJson(data['technical']);
+        if (data['technical'] is Map) {
+          technical = TechnicalDetails.fromJson(
+            Map<String, dynamic>.from(data['technical'] as Map<dynamic, dynamic>),
+          );
         }
 
         // Parse historical
         HistoricalContext? historical;
-        if (data['historical'] != null) {
-          historical = HistoricalContext.fromJson(data['historical']);
+        if (data['historical'] is Map) {
+          historical = HistoricalContext.fromJson(
+            Map<String, dynamic>.from(data['historical'] as Map<dynamic, dynamic>),
+          );
         }
 
         // Parse relationships
         List<EntityRelationship>? relationships;
-        if (data['relationships'] != null) {
-          relationships = (data['relationships'] as List)
-              .map((e) => EntityRelationship.fromJson(e))
+        if (data['relationships'] is List) {
+          relationships = (data['relationships'] as List<dynamic>)
+              .whereType<Map<dynamic, dynamic>>()
+              .map((e) => EntityRelationship.fromJson(Map<String, dynamic>.from(e)))
               .toList();
         }
 
@@ -134,7 +143,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           imageType: AppConstants.fileTypeImage,
           timestamp: DateTime.now(),
           language: Localizations.localeOf(context).languageCode,
-          contextualDescription: data['contextual_description'],
+          contextualDescription: data['contextual_description'] as String?,
           objects: objects,
           persons: persons,
           technical: technical,
@@ -204,9 +213,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             IconButton(
               icon: const Icon(Icons.note_add),
               onPressed: () {
-                Navigator.push(
+                Navigator.push<void>(
                   context,
-                  MaterialPageRoute(
+                  MaterialPageRoute<void>(
                     builder: (context) => NotesScreen(analysis: _analysis!),
                   ),
                 );

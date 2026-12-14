@@ -48,7 +48,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   }
 
   Future<void> _navigateToNext() async {
-    await Future.delayed(const Duration(seconds: 3));
+    await Future<void>.delayed(const Duration(seconds: 3));
     
     // Check maintenance status FIRST
     bool shouldShowMaintenance = await _maintenanceService.shouldShowMaintenance();
@@ -58,8 +58,8 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
       
       if (mounted) {
         MaintenanceMonitorService().markMaintenanceScreenShown(true);
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
+        Navigator.of(context).pushReplacement<void, void>(
+          MaterialPageRoute<void>(
             builder: (context) => MaintenanceScreen(maintenance: maintenance),
           ),
         );
@@ -75,12 +75,12 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     
     if (mounted) {
       if (isFirstLaunch) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (context) => const LanguageSelectorScreen()),
+        Navigator.of(context).pushReplacement<void, void>(
+          MaterialPageRoute<void>(builder: (context) => const LanguageSelectorScreen()),
         );
       } else {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (context) => const CameraScreen()),
+        Navigator.of(context).pushReplacement<void, void>(
+          MaterialPageRoute<void>(builder: (context) => const CameraScreen()),
         );
       }
     }

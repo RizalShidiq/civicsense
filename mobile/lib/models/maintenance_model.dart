@@ -21,15 +21,17 @@ class MaintenanceModel {
 
   factory MaintenanceModel.fromJson(Map<String, dynamic> json) {
     return MaintenanceModel(
-      isActive: json['is_active'] ?? false,
-      message: json['message'] ?? 'App is under maintenance',
-      startTime: json['start_time'],
-      endTime: json['end_time'],
-      maintenanceType: json['maintenance_type'] ?? 'scheduled',
-      bypassEnabled: json['bypass_enabled'] ?? false,
-      bypassPin: json['bypass_pin'],
-      contactInfo: json['contact_info'] != null 
-          ? ContactInfo.fromJson(json['contact_info']) 
+      isActive: (json['is_active'] as bool?) ?? false,
+      message: (json['message'] as String?) ?? 'App is under maintenance',
+      startTime: json['start_time'] as String?,
+      endTime: json['end_time'] as String?,
+      maintenanceType: (json['maintenance_type'] as String?) ?? 'scheduled',
+      bypassEnabled: (json['bypass_enabled'] as bool?) ?? false,
+      bypassPin: json['bypass_pin'] as String?,
+      contactInfo: json['contact_info'] is Map
+          ? ContactInfo.fromJson(
+              Map<String, dynamic>.from(json['contact_info'] as Map<dynamic, dynamic>),
+            )
           : null,
     );
   }
@@ -56,8 +58,8 @@ class ContactInfo {
 
   factory ContactInfo.fromJson(Map<String, dynamic> json) {
     return ContactInfo(
-      email: json['email'],
-      phone: json['phone'],
+      email: json['email'] as String?,
+      phone: json['phone'] as String?,
     );
   }
 

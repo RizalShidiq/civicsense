@@ -28,12 +28,12 @@ class NotesModel {
 
   factory NotesModel.fromJson(Map<String, dynamic> json) {
     return NotesModel(
-      id: json['id'] ?? '',
-      analysisId: json['analysis_id'] ?? '',
-      content: json['content'] ?? '',
-      createdAt: DateTime.parse(json['created_at']),
-      updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at']) : null,
-      syncStatus: json['sync_status'] ?? 'pending',
+      id: (json['id'] as String?) ?? '',
+      analysisId: (json['analysis_id'] as String?) ?? '',
+      content: (json['content'] as String?) ?? '',
+      createdAt: DateTime.parse(json['created_at'].toString()),
+      updatedAt: json['updated_at'] != null ? DateTime.tryParse(json['updated_at'].toString()) : null,
+      syncStatus: (json['sync_status'] as String?) ?? 'pending',
     );
   }
 

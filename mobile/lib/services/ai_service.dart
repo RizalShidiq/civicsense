@@ -54,7 +54,7 @@ class AIService {
         },
       };
 
-      final response = await _dio.post(
+      final response = await _dio.post<dynamic>(
         ServerConfig.geminiBaseUrl,
         data: requestBody,
         options: Options(
@@ -68,11 +68,15 @@ class AIService {
       );
 
       if (response.statusCode == 200 && response.data is Map) {
-        final candidates = response.data['candidates'];
+        final responseMap = response.data as Map<dynamic, dynamic>;
+        final candidates = responseMap['candidates'];
         if (candidates is List && candidates.isNotEmpty) {
-          final parts = candidates[0]?['content']?['parts'];
+          final firstCandidate = candidates[0];
+          final contentMap = firstCandidate is Map ? firstCandidate['content'] : null;
+          final parts = contentMap is Map ? contentMap['parts'] : null;
           if (parts is List && parts.isNotEmpty) {
-            final content = (parts[0]?['text'] ?? '').toString();
+            final firstPart = parts[0];
+            final content = (firstPart is Map ? (firstPart['text'] ?? '') : '').toString();
             if (content.isNotEmpty) {
               return _parseAIResponse(content, localizations);
             }
@@ -149,7 +153,7 @@ class AIService {
         return decoded;
       }
       if (decoded is List && decoded.isNotEmpty && decoded.first is Map) {
-        return Map<String, dynamic>.from(decoded.first as Map);
+        return Map<String, dynamic>.from(decoded.first as Map<dynamic, dynamic>);
       }
     } catch (_) {}
     return null;
@@ -185,7 +189,7 @@ class AIService {
     result['relationships'] = result['relationships'] is List ? result['relationships'] : [];
 
     // Normalize legacy `significance` key into `historical_significance` if returned
-    final hist = Map<String, dynamic>.from(result['historical'] as Map);
+    final hist = Map<String, dynamic>.from(result['historical'] as Map<dynamic, dynamic>);
     if ((hist['historical_significance'] == null ||
             hist['historical_significance'].toString().isEmpty) &&
         hist['significance'] != null) {

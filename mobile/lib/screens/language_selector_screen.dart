@@ -237,8 +237,8 @@ class _LanguageSelectorScreenState extends State<LanguageSelectorScreen> {
       await localeProvider.setLocale(_selectedLanguage!);
 
       if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
+        Navigator.of(context).pushReplacement<void, void>(
+          MaterialPageRoute<void>(
             builder: (context) => const SetupApiScreen(),
           ),
         );

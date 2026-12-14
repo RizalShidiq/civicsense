@@ -28,8 +28,10 @@ class ApiKeyService {
       if (jsonString == null || jsonString.isEmpty) {
         return [];
       }
-      final List<dynamic> jsonList = json.decode(jsonString);
-      return jsonList
+      final decoded = json.decode(jsonString);
+      if (decoded is! List) return [];
+      return decoded
+          .whereType<Map<dynamic, dynamic>>()
           .map((item) => ApiKeyModel.fromJson(Map<String, dynamic>.from(item)))
           .toList();
     } catch (e) {

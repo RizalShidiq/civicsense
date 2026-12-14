@@ -65,7 +65,8 @@ class StorageService {
     List<String> history = _prefs?.getStringList(AppConstants.keyAnalysisHistory) ?? [];
     int existingIndex = history.indexWhere((item) {
       try {
-        return jsonDecode(item)['id'] == analysis.id;
+        final decoded = jsonDecode(item);
+        return decoded is Map && decoded['id'] == analysis.id;
       } catch (_) {
         return false;
       }
@@ -85,7 +86,11 @@ class StorageService {
     return history
         .map((item) {
           try {
-            return AnalysisModel.fromJson(json.decode(item));
+            final decoded = json.decode(item);
+            if (decoded is Map) {
+              return AnalysisModel.fromJson(Map<String, dynamic>.from(decoded));
+            }
+            return null;
           } catch (_) {
             return null;
           }
@@ -106,7 +111,8 @@ class StorageService {
     List<String> history = _prefs?.getStringList(AppConstants.keyAnalysisHistory) ?? [];
     int indexToRemove = history.indexWhere((item) {
       try {
-        return jsonDecode(item)['id'] == id;
+        final decoded = jsonDecode(item);
+        return decoded is Map && decoded['id'] == id;
       } catch (_) {
         return false;
       }
@@ -131,7 +137,8 @@ class StorageService {
     List<String> notesList = _prefs?.getStringList(AppConstants.keyNotes) ?? [];
     int existingIndex = notesList.indexWhere((item) {
       try {
-        return jsonDecode(item)['id'] == notes.id;
+        final decoded = jsonDecode(item);
+        return decoded is Map && decoded['id'] == notes.id;
       } catch (_) {
         return false;
       }
@@ -151,7 +158,11 @@ class StorageService {
     return notesList
         .map((item) {
           try {
-            return NotesModel.fromJson(json.decode(item));
+            final decoded = json.decode(item);
+            if (decoded is Map) {
+              return NotesModel.fromJson(Map<String, dynamic>.from(decoded));
+            }
+            return null;
           } catch (_) {
             return null;
           }
@@ -185,7 +196,8 @@ class StorageService {
     List<String> notesList = _prefs?.getStringList(AppConstants.keyNotes) ?? [];
     int indexToRemove = notesList.indexWhere((item) {
       try {
-        return jsonDecode(item)['id'] == id;
+        final decoded = jsonDecode(item);
+        return decoded is Map && decoded['id'] == id;
       } catch (_) {
         return false;
       }
@@ -218,7 +230,7 @@ class StorageService {
         (item) =>
             item['type'] == 'notes' &&
             item['data'] is Map &&
-            (item['data'] as Map)['analysis_id'] == targetId,
+            (item['data'] as Map<dynamic, dynamic>)['analysis_id'] == targetId,
       );
     } else if (type == 'analysis' && payload is Map && payload['id'] != null) {
       final targetId = payload['id'];
@@ -226,7 +238,7 @@ class StorageService {
         (item) =>
             item['type'] == 'analysis' &&
             item['data'] is Map &&
-            (item['data'] as Map)['id'] == targetId,
+            (item['data'] as Map<dynamic, dynamic>)['id'] == targetId,
       );
     }
 
@@ -239,7 +251,11 @@ class StorageService {
     return queue
         .map((item) {
           try {
-            return Map<String, dynamic>.from(json.decode(item));
+            final decoded = json.decode(item);
+            if (decoded is Map) {
+              return Map<String, dynamic>.from(decoded);
+            }
+            return null;
           } catch (_) {
             return null;
           }

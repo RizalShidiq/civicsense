@@ -252,9 +252,9 @@ class _HistoryScreenState extends State<HistoryScreen> with SingleTickerProvider
   Widget _buildAnalysisCard(AnalysisModel analysis) {
     return GestureDetector(
       onTap: () {
-        Navigator.push(
+        Navigator.push<void>(
           context,
-          MaterialPageRoute(
+          MaterialPageRoute<void>(
             builder: (context) => AnalysisDetailScreen(analysis: analysis),
           ),
         ).then((_) => _loadHistory());
@@ -448,9 +448,9 @@ class _HistoryScreenState extends State<HistoryScreen> with SingleTickerProvider
   Widget _buildNoteCard(NotesModel note) {
     return GestureDetector(
       onTap: () {
-        Navigator.push(
+        Navigator.push<void>(
           context,
-          MaterialPageRoute(
+          MaterialPageRoute<void>(
             builder: (context) => NotesDetailScreen(note: note),
           ),
         ).then((_) => _loadHistory());

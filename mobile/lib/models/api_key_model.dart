@@ -31,13 +31,15 @@ class ApiKeyModel {
 
   factory ApiKeyModel.fromJson(Map<String, dynamic> json) {
     return ApiKeyModel(
-      id: json['id'] ?? '',
-      name: json['name'] ?? '',
-      key: json['key'] ?? '',
-      provider: json['provider'] ?? 'gemini',
-      isActive: json['is_active'] ?? false,
-      createdAt: DateTime.parse(json['created_at'] ?? DateTime.now().toIso8601String()),
-      lastUsed: json['last_used'] != null ? DateTime.parse(json['last_used']) : null,
+      id: (json['id'] as String?) ?? '',
+      name: (json['name'] as String?) ?? '',
+      key: (json['key'] as String?) ?? '',
+      provider: (json['provider'] as String?) ?? 'gemini',
+      isActive: (json['is_active'] as bool?) ?? false,
+      createdAt: DateTime.parse(
+        (json['created_at'] as String?) ?? DateTime.now().toIso8601String(),
+      ),
+      lastUsed: json['last_used'] != null ? DateTime.tryParse(json['last_used'].toString()) : null,
     );
   }
 

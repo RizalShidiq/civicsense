@@ -44,7 +44,7 @@ class _ApiKeyManagementScreenState extends State<ApiKeyManagementScreen> {
   Future<void> _addNewApiKey() async {
     final newKey = await Navigator.push<ApiKeyModel>(
       context,
-      MaterialPageRoute(builder: (_) => const AddApiKeyScreen()),
+      MaterialPageRoute<ApiKeyModel>(builder: (_) => const AddApiKeyScreen()),
     );
     if (newKey != null) {
       await ApiKeyService.addApiKey(newKey);
@@ -63,7 +63,7 @@ class _ApiKeyManagementScreenState extends State<ApiKeyManagementScreen> {
   Future<void> _editApiKey(ApiKeyModel apiKey) async {
     final updatedKey = await Navigator.push<ApiKeyModel>(
       context,
-      MaterialPageRoute(builder: (_) => AddApiKeyScreen(apiKey: apiKey)),
+      MaterialPageRoute<ApiKeyModel>(builder: (_) => AddApiKeyScreen(apiKey: apiKey)),
     );
     if (updatedKey != null) {
       await ApiKeyService.updateApiKey(updatedKey);

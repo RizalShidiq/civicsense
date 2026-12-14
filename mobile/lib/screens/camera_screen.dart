@@ -167,9 +167,9 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
                     tooltip: localizations.settings,
                     icon: const Icon(Icons.settings, color: Colors.white, size: 28),
                     onPressed: () {
-                      Navigator.push(
+                      Navigator.push<void>(
                         context,
-                        MaterialPageRoute(builder: (context) => const SettingsScreen()),
+                        MaterialPageRoute<void>(builder: (context) => const SettingsScreen()),
                       ).then((_) => _loadItemCount()); // Reload count after returning
                     },
                   ),
@@ -333,9 +333,9 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         ],
       ),
       onPressed: () {
-        Navigator.push(
+        Navigator.push<void>(
           context,
-          MaterialPageRoute(builder: (context) => const HistoryScreen()),
+          MaterialPageRoute<void>(builder: (context) => const HistoryScreen()),
         ).then((_) {
           // Reload count setelah kembali dari history screen
           _loadItemCount();
@@ -386,9 +386,9 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
       final XFile image = await controller.takePicture();
 
       if (mounted) {
-        Navigator.push(
+        Navigator.push<void>(
           context,
-          MaterialPageRoute(
+          MaterialPageRoute<void>(
             builder: (context) => AnalysisScreen(imagePath: image.path),
           ),
         ).then((_) {
@@ -417,9 +417,9 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
       );
 
       if (image != null && mounted) {
-        Navigator.push(
+        Navigator.push<void>(
           context,
-          MaterialPageRoute(
+          MaterialPageRoute<void>(
             builder: (context) => AnalysisScreen(imagePath: image.path),
           ),
         ).then((_) {

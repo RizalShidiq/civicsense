@@ -63,27 +63,42 @@ class AnalysisModel {
 
   factory AnalysisModel.fromJson(Map<String, dynamic> json) {
     return AnalysisModel(
-      id: json['id'] ?? '',
-      imagePath: json['image_path'] ?? '',
-      imageType: json['image_type'] ?? 'image',
-      timestamp: DateTime.parse(json['timestamp']),
-      language: json['language'] ?? 'en',
-      contextualDescription: json['contextual_description'],
-      objects: json['objects'] != null
-          ? (json['objects'] as List).map((e) => ObjectIdentification.fromJson(e)).toList()
+      id: (json['id'] as String?) ?? '',
+      imagePath: (json['image_path'] as String?) ?? '',
+      imageType: (json['image_type'] as String?) ?? 'image',
+      timestamp: DateTime.parse(json['timestamp'].toString()),
+      language: (json['language'] as String?) ?? 'en',
+      contextualDescription: json['contextual_description'] as String?,
+      objects: json['objects'] is List
+          ? (json['objects'] as List<dynamic>)
+              .whereType<Map<dynamic, dynamic>>()
+              .map((e) => ObjectIdentification.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
           : null,
-      persons: json['persons'] != null
-          ? (json['persons'] as List).map((e) => PersonRecognition.fromJson(e)).toList()
+      persons: json['persons'] is List
+          ? (json['persons'] as List<dynamic>)
+              .whereType<Map<dynamic, dynamic>>()
+              .map((e) => PersonRecognition.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
           : null,
-      technical: json['technical'] != null ? TechnicalDetails.fromJson(json['technical']) : null,
-      historical: json['historical'] != null ? HistoricalContext.fromJson(json['historical']) : null,
-      relationships: json['relationships'] != null
-          ? (json['relationships'] as List).map((e) => EntityRelationship.fromJson(e)).toList()
+      technical: json['technical'] is Map
+          ? TechnicalDetails.fromJson(Map<String, dynamic>.from(json['technical'] as Map<dynamic, dynamic>))
           : null,
-      metadata: json['metadata'] != null ? MetadataModel.fromJson(json['metadata']) : null,
-      userNotes: json['user_notes'],
-      syncStatus: json['sync_status'] ?? 'pending',
-      syncedAt: json['synced_at'] != null ? DateTime.parse(json['synced_at']) : null,
+      historical: json['historical'] is Map
+          ? HistoricalContext.fromJson(Map<String, dynamic>.from(json['historical'] as Map<dynamic, dynamic>))
+          : null,
+      relationships: json['relationships'] is List
+          ? (json['relationships'] as List<dynamic>)
+              .whereType<Map<dynamic, dynamic>>()
+              .map((e) => EntityRelationship.fromJson(Map<String, dynamic>.from(e)))
+              .toList()
+          : null,
+      metadata: json['metadata'] is Map
+          ? MetadataModel.fromJson(Map<String, dynamic>.from(json['metadata'] as Map<dynamic, dynamic>))
+          : null,
+      userNotes: json['user_notes'] as String?,
+      syncStatus: (json['sync_status'] as String?) ?? 'pending',
+      syncedAt: json['synced_at'] != null ? DateTime.tryParse(json['synced_at'].toString()) : null,
     );
   }
 
@@ -149,10 +164,10 @@ class ObjectIdentification {
 
   factory ObjectIdentification.fromJson(Map<String, dynamic> json) {
     return ObjectIdentification(
-      name: json['name'] ?? '',
-      description: json['description'] ?? '',
-      confidence: (json['confidence'] ?? 0.0).toDouble(),
-      category: json['category'],
+      name: (json['name'] as String?) ?? '',
+      description: (json['description'] as String?) ?? '',
+      confidence: ((json['confidence'] as num?) ?? 0.0).toDouble(),
+      category: json['category'] as String?,
     );
   }
 }
@@ -185,11 +200,11 @@ class PersonRecognition {
 
   factory PersonRecognition.fromJson(Map<String, dynamic> json) {
     return PersonRecognition(
-      name: json['name'] ?? '',
-      position: json['position'] ?? '',
-      affiliation: json['affiliation'] ?? '',
-      biography: json['biography'] ?? '',
-      confidence: (json['confidence'] ?? 0.0).toDouble(),
+      name: (json['name'] as String?) ?? '',
+      position: (json['position'] as String?) ?? '',
+      affiliation: (json['affiliation'] as String?) ?? '',
+      biography: (json['biography'] as String?) ?? '',
+      confidence: ((json['confidence'] as num?) ?? 0.0).toDouble(),
     );
   }
 }
@@ -222,11 +237,11 @@ class TechnicalDetails {
 
   factory TechnicalDetails.fromJson(Map<String, dynamic> json) {
     return TechnicalDetails(
-      model: json['model'] ?? '',
-      manufacturer: json['manufacturer'] ?? '',
-      yearOfProduction: json['year_of_production'] ?? '',
-      specifications: json['specifications'] ?? '',
-      commonUsage: json['common_usage'] ?? '',
+      model: (json['model'] as String?) ?? '',
+      manufacturer: (json['manufacturer'] as String?) ?? '',
+      yearOfProduction: (json['year_of_production'] as String?) ?? '',
+      specifications: (json['specifications'] as String?) ?? '',
+      commonUsage: (json['common_usage'] as String?) ?? '',
     );
   }
 }
@@ -256,10 +271,10 @@ class HistoricalContext {
 
   factory HistoricalContext.fromJson(Map<String, dynamic> json) {
     return HistoricalContext(
-      era: json['era'] ?? '',
-      historicalSignificance: json['historical_significance'] ?? '',
-      relatedEvents: json['related_events'] ?? '',
-      culturalContext: json['cultural_context'] ?? '',
+      era: (json['era'] as String?) ?? '',
+      historicalSignificance: (json['historical_significance'] as String?) ?? '',
+      relatedEvents: (json['related_events'] as String?) ?? '',
+      culturalContext: (json['cultural_context'] as String?) ?? '',
     );
   }
 }
@@ -289,10 +304,10 @@ class EntityRelationship {
 
   factory EntityRelationship.fromJson(Map<String, dynamic> json) {
     return EntityRelationship(
-      entity1: json['entity1'] ?? '',
-      entity2: json['entity2'] ?? '',
-      relationshipType: json['relationship_type'] ?? '',
-      description: json['description'] ?? '',
+      entity1: (json['entity1'] as String?) ?? '',
+      entity2: (json['entity2'] as String?) ?? '',
+      relationshipType: (json['relationship_type'] as String?) ?? '',
+      description: (json['description'] as String?) ?? '',
     );
   }
 }
@@ -325,11 +340,11 @@ class MetadataModel {
 
   factory MetadataModel.fromJson(Map<String, dynamic> json) {
     return MetadataModel(
-      latitude: json['latitude']?.toDouble(),
-      longitude: json['longitude']?.toDouble(),
-      address: json['address'],
-      timestamp: DateTime.parse(json['timestamp']),
-      deviceInfo: json['device_info'] ?? '',
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      address: json['address'] as String?,
+      timestamp: DateTime.parse(json['timestamp'].toString()),
+      deviceInfo: (json['device_info'] as String?) ?? '',
     );
   }
 }

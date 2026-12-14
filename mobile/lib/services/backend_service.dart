@@ -66,12 +66,12 @@ class BackendService {
         options: Options(headers: {'Content-Type': 'application/json'}),
       );
       if (response.statusCode == 200 && response.data is Map) {
-        final body = Map<String, dynamic>.from(response.data as Map);
+        final body = Map<String, dynamic>.from(response.data as Map<dynamic, dynamic>);
         final data = body['data'];
         if (data is Map) {
           final token = data['token']?.toString();
           final user = data['user'] is Map
-              ? Map<String, dynamic>.from(data['user'] as Map)
+              ? Map<String, dynamic>.from(data['user'] as Map<dynamic, dynamic>)
               : null;
           if (token != null && token.isNotEmpty) {
             await _secureStorage.write(key: _authTokenKey, value: token);
@@ -89,7 +89,7 @@ class BackendService {
       return {'success': false, 'message': 'Invalid server response.'};
     } on DioException catch (e) {
       final serverMsg = (e.response?.data is Map)
-          ? (e.response!.data as Map)['message']?.toString()
+          ? (e.response!.data as Map<dynamic, dynamic>)['message']?.toString()
           : null;
       return {
         'success': false,
@@ -123,12 +123,12 @@ class BackendService {
       );
       if ((response.statusCode == 200 || response.statusCode == 201) &&
           response.data is Map) {
-        final body = Map<String, dynamic>.from(response.data as Map);
+        final body = Map<String, dynamic>.from(response.data as Map<dynamic, dynamic>);
         final data = body['data'];
         if (data is Map) {
           final token = data['token']?.toString();
           final user = data['user'] is Map
-              ? Map<String, dynamic>.from(data['user'] as Map)
+              ? Map<String, dynamic>.from(data['user'] as Map<dynamic, dynamic>)
               : null;
           if (token != null && token.isNotEmpty) {
             await _secureStorage.write(key: _authTokenKey, value: token);
@@ -146,7 +146,7 @@ class BackendService {
       return {'success': false, 'message': 'Registration failed.'};
     } on DioException catch (e) {
       final serverMsg = (e.response?.data is Map)
-          ? (e.response!.data as Map)['message']?.toString()
+          ? (e.response!.data as Map<dynamic, dynamic>)['message']?.toString()
           : null;
       return {
         'success': false,
@@ -229,9 +229,11 @@ class BackendService {
         ),
       );
       if (response.statusCode == 200 && response.data is Map) {
-        final payload = (response.data as Map)['data'];
+        final payload = (response.data as Map<dynamic, dynamic>)['data'];
         if (payload is Map) {
-          return MaintenanceModel.fromJson(Map<String, dynamic>.from(payload));
+          return MaintenanceModel.fromJson(
+            Map<String, dynamic>.from(payload),
+          );
         }
       }
       return null;
@@ -250,7 +252,7 @@ class BackendService {
         options: Options(headers: {'Content-Type': 'application/json'}),
       );
       if (response.statusCode == 200 && response.data is Map) {
-        final data = (response.data as Map)['data'];
+        final data = (response.data as Map<dynamic, dynamic>)['data'];
         return data is Map && data['verified'] == true;
       }
       return false;
@@ -269,7 +271,7 @@ class BackendService {
       );
       return response.statusCode == 200 &&
           response.data is Map &&
-          (response.data as Map)['success'] == true;
+          (response.data as Map<dynamic, dynamic>)['success'] == true;
     } catch (e) {
       developer.log('Health check failed: $e', name: 'BackendService');
       return false;
