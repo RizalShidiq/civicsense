@@ -81,5 +81,11 @@ assertTrue(
 assertTrue(maskNik('3174000000000001') === '3174********0001', 'maskNik masks middle 8 digits of 16-digit NIK');
 assertTrue(maskNik('') === '-', 'maskNik handles empty input safely');
 
+// 5. Service API key fail-closed validation
+assertTrue(!isValidServiceKey('', 'production'), 'Empty service key is rejected');
+assertTrue(!isValidServiceKey('replace-with-strong-random-key-at-least-32-chars', 'production'), 'Placeholder service key is rejected in production');
+assertTrue(!isValidServiceKey('short-key-123', 'production'), 'Short service key (<32 chars) is rejected in production');
+assertTrue(isValidServiceKey(str_repeat('k', 32), 'production'), 'Strong 32-char service key is accepted in production');
+
 echo "\nSummary: $passed passed, $failed failed.\n";
 exit($failed > 0 ? 1 : 0);

@@ -80,16 +80,20 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (_controller == null || !_controller!.value.isInitialized) return;
-
-    if (state == AppLifecycleState.inactive) {
-      setState(() {
-        _isInitialized = false;
-      });
-      _controller?.dispose();
+    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
+      final current = _controller;
+      if (current == null || !current.value.isInitialized) return;
+      if (mounted) {
+        setState(() {
+          _isInitialized = false;
+        });
+      }
       _controller = null;
+      current.dispose();
     } else if (state == AppLifecycleState.resumed) {
-      _initializeCamera();
+      if (_controller == null) {
+        _initializeCamera();
+      }
       _loadItemCount(); // Reload count when app resumes
     }
   }
@@ -436,6 +440,15 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         ? cameras.last
         : cameras.first;
 
+    if (mounted) {
+      setState(() {
+        _isInitialized = false;
+        _controller = null;
+      });
+    } else {
+      _controller = null;
+    }
+
     await current.dispose();
 
     final nextController = CameraController(
@@ -453,6 +466,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
     }
     setState(() {
       _controller = nextController;
+      _isInitialized = true;
     });
   }
 

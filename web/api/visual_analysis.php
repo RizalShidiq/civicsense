@@ -249,6 +249,7 @@ try {
                  media_path = COALESCE(?, media_path),
                  thumbnail_path = COALESCE(?, thumbnail_path),
                  media_size = COALESCE(?, media_size),
+                 processed_media_path = CASE WHEN ? IS NOT NULL THEN NULL ELSE processed_media_path END,
                  face_detection_status = CASE WHEN ? IS NOT NULL THEN "pending" ELSE face_detection_status END,
                  visual_analysis_json = ?, user_notes = COALESCE(?, user_notes),
                  device_info = ?, language = ?, urgency_level = ?
@@ -267,6 +268,7 @@ try {
                 $mediaPath,
                 $thumbnailPath,
                 $mediaSize,
+                $mediaPath,
                 $mediaPath,
                 $visualBundle,
                 $userNotes !== '' ? $userNotes : null,

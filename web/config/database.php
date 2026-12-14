@@ -316,11 +316,27 @@ function requireApiAuth(?array $allowedRoles = null): array
     return $claims;
 }
 
+function isValidServiceKey(string $key, ?string $appEnv = null): bool
+{
+    $env = $appEnv ?? APP_ENV;
+    $trimmed = trim($key);
+    if ($trimmed === '') {
+        return false;
+    }
+    $isPlaceholder = stripos($trimmed, 'replace-with') === 0
+        || $trimmed === 'dev-only-insecure-secret-change-me';
+    if ($env !== 'development' && ($isPlaceholder || strlen($trimmed) < 32)) {
+        return false;
+    }
+    return true;
+}
+
 function requireServiceKey(string $headerName, string $envKey): void
 {
     $expected = (string) env($envKey, '');
-    if ($expected === '') {
-        handleError('Service API key is not configured on server.', 503);
+    if (!isValidServiceKey($expected)) {
+        error_log("[CivicSense Security] Service API key {$envKey} is missing, weak, or still a placeholder.");
+        handleError('Service API key is not safely configured on server.', 503);
     }
     $serverKey = 'HTTP_' . strtoupper(str_replace('-', '_', $headerName));
     $provided = (string) ($_SERVER[$serverKey] ?? '');
