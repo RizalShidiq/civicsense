@@ -5,7 +5,8 @@ if (!defined('CIVICSENSE_ENTRY')) {
 requireRoles(['Relawan']);
 
 $reports = executeQuery(
-    'SELECT * FROM tb_laporan WHERE id_relawan = ? ORDER BY id_laporan DESC',
+    'SELECT id_laporan, tanggal, kategori, `what`, `where`, source, status
+     FROM tb_laporan WHERE id_relawan = ? ORDER BY id_laporan DESC LIMIT 100',
     [currentUserId()]
 )->fetchAll();
 ?>
@@ -27,7 +28,7 @@ $reports = executeQuery(
                 <div class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div class="space-y-1">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-mono text-xs text-slate-400">#<?= (int) $r['id_laporan'] ?></span>
+                            <span class="font-mono text-xs text-slate-600">#<?= (int) $r['id_laporan'] ?></span>
                             <?= sourceBadgeHtml((string) $r['source']) ?>
                             <?= statusBadgeHtml((string) $r['status']) ?>
                             <span class="text-xs font-semibold text-indigo-700"><?= e($r['kategori']) ?></span>

@@ -1,3 +1,4 @@
+import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../config/app_colors.dart';
@@ -70,7 +71,7 @@ class _NotesScreenState extends State<NotesScreen> {
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.grey.withOpacity(0.1),
+                      color: Colors.grey.withValues(alpha: 0.1),
                       blurRadius: 5,
                       offset: const Offset(0, 2),
                     ),
@@ -192,7 +193,7 @@ class _NotesScreenState extends State<NotesScreen> {
         Navigator.pop(context);
       }
     } catch (e) {
-      print('Error saving notes: $e');
+      developer.log('Error saving notes: $e', name: 'NotesScreen');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

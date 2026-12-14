@@ -18,13 +18,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     sendResponse(false, 'Method not allowed. Use POST.', null, 405);
 }
 
-$expectedSecret = (string) env('WHATSAPP_WEBHOOK_SECRET', '');
-if ($expectedSecret !== '') {
-    $providedSecret = (string) ($_SERVER['HTTP_X_WEBHOOK_SECRET'] ?? $_GET['secret'] ?? '');
-    if ($providedSecret === '' || !hash_equals($expectedSecret, $providedSecret)) {
-        sendResponse(false, 'Invalid webhook secret.', null, 401);
-    }
-}
+// Fail-closed shared secret verification via header only (never via URL query string)
+requireServiceKey('X-Webhook-Secret', 'WHATSAPP_WEBHOOK_SECRET');
 
 $rawBody = (string) file_get_contents('php://input');
 $data = json_decode($rawBody, true);
@@ -41,7 +36,26 @@ if ($sender === '' || ($message === '' && $mediaUrl === '')) {
     sendResponse(false, 'Sender and message/media are required.', null, 400);
 }
 
+$rawExternalId = sanitizeText($data['id'] ?? $data['message_id'] ?? '', 120);
+$dedupKey = $rawExternalId !== ''
+    ? 'wa_' . $rawExternalId
+    : 'wa_hash_' . hash('sha256', $sender . '|' . $message . '|' . $mediaUrl . '|' . floor(time() / 300));
+
 try {
+    // Idempotency check before calling external Gemini API or downloading media
+    $duplicate = executeQuery(
+        'SELECT id_wa, id_laporan, status FROM tb_wa WHERE external_message_id = ? LIMIT 1',
+        [$dedupKey]
+    )->fetch();
+    if ($duplicate) {
+        sendResponse(true, 'Duplicate webhook delivery ignored (idempotent).', [
+            'id_wa' => (int) $duplicate['id_wa'],
+            'id_laporan' => $duplicate['id_laporan'] !== null ? (int) $duplicate['id_laporan'] : null,
+            'status' => $duplicate['status'],
+            'duplicate' => true,
+        ]);
+    }
+
     $mediaInfo = null;
     if ($mediaUrl !== '') {
         $mediaInfo = downloadSafeWebhookMedia($mediaUrl);
@@ -57,41 +71,53 @@ try {
     $waStatus = 'Pending';
     $replyText = 'Terima kasih telah menghubungi CivicSense. Laporan Anda sedang ditinjau oleh petugas.';
 
-    if (is_array($aiResult)) {
-        if (!empty($aiResult['is_image_report'])) {
-            $waStatus = 'Pending';
-            $replyText = (string) ($aiResult['reply'] ?? $replyText);
-        } elseif (!empty($aiResult['security_analysis']['is_spam'])) {
-            $waStatus = 'Spam';
-            $replyText = 'Pesan Anda terdeteksi bukan sebagai laporan layanan publik.';
-        } elseif (!empty($aiResult['report_analysis']['is_valid'])) {
-            $reportId = saveWhatsAppReport($aiResult['report_analysis'], $mediaInfo);
-            $waStatus = 'Valid';
-            $replyText = (string) ($aiResult['report_analysis']['reply']
-                ?? "Laporan #$reportId berhasil dicatat. Terima kasih atas partisipasi Anda.");
-        } else {
-            $waStatus = 'Invalid';
-            $replyText = (string) ($aiResult['report_analysis']['reply']
-                ?? 'Mohon lengkapi detail APA kejadiannya dan DI MANA lokasinya agar laporan dapat diproses.');
-        }
-    }
+    // Persist report + WhatsApp audit log atomically inside a DB transaction
+    $persisted = runInTransaction(static function () use ($aiResult, $mediaInfo, $dedupKey, $senderName, $sender, $message, $replyText): array {
+        $reportId = null;
+        $waStatus = 'Pending';
+        $finalReply = $replyText;
 
-    // Log WhatsApp message AFTER saveWhatsAppReport() so id_laporan is linked!
-    executeQuery(
-        'INSERT INTO tb_wa
-         (id_laporan, tanggal, jam, nama_wa, no_hp, pesan_type, pesan, media_path, status, keterangan)
-         VALUES (?, CURDATE(), CURTIME(), ?, ?, ?, ?, ?, ?, ?)',
-        [
-            $reportId,
-            $senderName,
-            $sender,
-            $mediaInfo ? $mediaInfo['media_type'] : 'text',
-            $message !== '' ? $message : '[Media attachment]',
-            $mediaInfo['relative_path'] ?? null,
-            $waStatus,
-            $reportId ? "Linked to Report #$reportId" : 'Awaiting complete details',
-        ]
-    );
+        if (is_array($aiResult)) {
+            if (!empty($aiResult['is_image_report'])) {
+                $waStatus = 'Pending';
+                $finalReply = (string) ($aiResult['reply'] ?? $finalReply);
+            } elseif (!empty($aiResult['security_analysis']['is_spam'])) {
+                $waStatus = 'Spam';
+                $finalReply = 'Pesan Anda terdeteksi bukan sebagai laporan layanan publik.';
+            } elseif (!empty($aiResult['report_analysis']['is_valid'])) {
+                $reportId = saveWhatsAppReport($aiResult['report_analysis'], $mediaInfo);
+                $waStatus = 'Valid';
+                $finalReply = (string) ($aiResult['report_analysis']['reply']
+                    ?? "Laporan #$reportId berhasil dicatat. Terima kasih atas partisipasi Anda.");
+            } else {
+                $waStatus = 'Invalid';
+                $finalReply = (string) ($aiResult['report_analysis']['reply']
+                    ?? 'Mohon lengkapi detail APA kejadiannya dan DI MANA lokasinya agar laporan dapat diproses.');
+            }
+        }
+
+        // Log WhatsApp message AFTER saveWhatsAppReport() so id_laporan is linked atomically
+        executeQuery(
+            'INSERT INTO tb_wa
+             (external_message_id, id_laporan, tanggal, jam, nama_wa, no_hp, pesan_type, pesan, media_path, status, keterangan)
+             VALUES (?, ?, CURDATE(), CURTIME(), ?, ?, ?, ?, ?, ?, ?)',
+            [
+                $dedupKey,
+                $reportId,
+                $senderName,
+                $sender,
+                $mediaInfo ? $mediaInfo['media_type'] : 'text',
+                $message !== '' ? $message : '[Media attachment]',
+                $mediaInfo['relative_path'] ?? null,
+                $waStatus,
+                $reportId ? "Linked to Report #$reportId" : 'Awaiting complete details',
+            ]
+        );
+
+        return [$reportId, $waStatus, $finalReply];
+    });
+
+    [$reportId, $waStatus, $replyText] = $persisted;
 
     sendFonnteMessage($sender, $replyText);
 

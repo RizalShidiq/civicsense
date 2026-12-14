@@ -111,7 +111,7 @@ if ($isVolunteer) {
                     <div class="p-5 hover:bg-slate-50/70 transition flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div class="space-y-1.5 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="text-xs font-mono text-slate-400">#<?= e($r['id_laporan']) ?></span>
+                                <span class="text-xs font-mono text-slate-600">#<?= e($r['id_laporan']) ?></span>
                                 <?= sourceBadgeHtml((string) $r['source']) ?>
                                 <?= statusBadgeHtml((string) $r['status']) ?>
                                 <?= urgencyBadgeHtml((string) $r['urgency_level']) ?>

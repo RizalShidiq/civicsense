@@ -1,3 +1,4 @@
+import 'dart:developer' as developer;
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -65,10 +66,12 @@ class _HistoryScreenState extends State<HistoryScreen> with SingleTickerProvider
         _isLoading = false;
       });
     } catch (e) {
-      print('Error loading history: $e');
-      setState(() {
-        _isLoading = false;
-      });
+      developer.log('Error loading history: $e', name: 'HistoryScreen');
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -263,7 +266,7 @@ class _HistoryScreenState extends State<HistoryScreen> with SingleTickerProvider
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
-              color: Colors.grey.withOpacity(0.1),
+              color: Colors.grey.withValues(alpha: 0.1),
               blurRadius: 5,
               offset: const Offset(0, 2),
             ),
@@ -372,13 +375,13 @@ class _HistoryScreenState extends State<HistoryScreen> with SingleTickerProvider
                   // Tags
                   Row(
                     children: [
-                      // Sync Status
+                      // Sync Status (WCAG AA compliant contrast)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
                           color: analysis.syncStatus == 'complete'
-                              ? AppColors.success.withOpacity(0.1)
-                              : AppColors.warning.withOpacity(0.1),
+                              ? AppColors.successSurface
+                              : AppColors.warningSurface,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
@@ -390,18 +393,18 @@ class _HistoryScreenState extends State<HistoryScreen> with SingleTickerProvider
                                   : Icons.cloud_off,
                               size: 14,
                               color: analysis.syncStatus == 'complete'
-                                  ? AppColors.success
-                                  : AppColors.warning,
+                                  ? AppColors.successText
+                                  : AppColors.warningText,
                             ),
                             const SizedBox(width: 4),
                             Text(
                               analysis.syncStatus == 'complete' ? 'Synced' : 'Offline',
                               style: TextStyle(
                                 color: analysis.syncStatus == 'complete'
-                                    ? AppColors.success
-                                    : AppColors.warning,
+                                    ? AppColors.successText
+                                    : AppColors.warningText,
                                 fontSize: 12,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
@@ -413,7 +416,7 @@ class _HistoryScreenState extends State<HistoryScreen> with SingleTickerProvider
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withOpacity(0.1),
+                          color: AppColors.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
@@ -460,7 +463,7 @@ class _HistoryScreenState extends State<HistoryScreen> with SingleTickerProvider
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
-              color: Colors.grey.withOpacity(0.1),
+              color: Colors.grey.withValues(alpha: 0.1),
               blurRadius: 5,
               offset: const Offset(0, 2),
             ),
@@ -475,7 +478,7 @@ class _HistoryScreenState extends State<HistoryScreen> with SingleTickerProvider
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppColors.accent.withOpacity(0.1),
+                    color: AppColors.accent.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Icon(Icons.note, color: AppColors.accent, size: 20),
@@ -534,7 +537,7 @@ class _HistoryScreenState extends State<HistoryScreen> with SingleTickerProvider
       margin: const EdgeInsets.only(right: 8),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(

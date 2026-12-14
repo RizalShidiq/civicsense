@@ -20,9 +20,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $isAdmin) {
 }
 
 $actions = executeQuery(
-    'SELECT t.*, l.kategori, l.`what`
+    'SELECT t.*, l.kategori, l.`what`, u.nama_user
      FROM tb_tindakan t
      LEFT JOIN tb_laporan l ON l.id_laporan = t.id_laporan
+     LEFT JOIN tb_user u ON u.id_user = t.id_user
      ORDER BY t.id_tindakan DESC LIMIT 100'
 )->fetchAll();
 ?>
@@ -61,7 +62,7 @@ $actions = executeQuery(
                             <td class="px-4 py-3 align-top whitespace-nowrap">
                                 <a href="index.php?mnu=detail_laporan&id=<?= (int) $a['id_laporan'] ?>"
                                    class="font-semibold text-indigo-700 hover:underline">Report #<?= (int) $a['id_laporan'] ?></a>
-                                <div class="text-xs text-slate-400"><?= e(formatDateReadable($a['tanggal_tindakan'])) ?> <?= e($a['jam_tindakan']) ?></div>
+                                <div class="text-xs text-slate-600"><?= e(formatDateReadable($a['tanggal_tindakan'])) ?> <?= e($a['jam_tindakan']) ?></div>
                             </td>
                             <td class="px-4 py-3 align-top whitespace-nowrap">
                                 <div class="font-semibold text-slate-900"><?= e($a['jenis_tindakan']) ?></div>
@@ -73,18 +74,18 @@ $actions = executeQuery(
                                     <div class="text-xs text-slate-500 mt-1">Note: <?= e($a['pesan_tindakan']) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td class="px-4 py-3 align-top text-xs text-slate-600"><?= e(getUserNameById($a['id_user'])) ?></td>
+                            <td class="px-4 py-3 align-top text-xs text-slate-600"><?= e($a['nama_user'] ?: ($a['id_user'] ?: '-')) ?></td>
                             <td class="px-4 py-3 align-top text-right whitespace-nowrap">
                                 <?php if ($isAdmin): ?>
                                     <form method="POST" action="index.php?mnu=tindakan" class="inline"
-                                          onsubmit="return confirm('Delete action #<?= (int) $a['id_tindakan'] ?>?');">
+                                          data-confirm="Delete action #<?= (int) $a['id_tindakan'] ?>?">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="action" value="delete">
                                         <input type="hidden" name="id_tindakan" value="<?= (int) $a['id_tindakan'] ?>">
                                         <button type="submit" class="px-2.5 py-1 text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 rounded-lg">Delete</button>
                                     </form>
                                 <?php else: ?>
-                                    <span class="text-xs text-slate-400">Read-only</span>
+                                    <span class="text-xs text-slate-600">Read-only</span>
                                 <?php endif; ?>
                             </td>
                         </tr>

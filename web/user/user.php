@@ -99,7 +99,7 @@ $users = executeQuery('SELECT id_user, nama_user, level, email, username, status
                     <tr>
                         <td class="px-4 py-3">
                             <div class="font-semibold text-slate-900"><?= e($u['nama_user']) ?></div>
-                            <div class="text-xs font-mono text-slate-400"><?= e($u['id_user']) ?></div>
+                            <div class="text-xs font-mono text-slate-600"><?= e($u['id_user']) ?></div>
                         </td>
                         <td class="px-4 py-3 font-semibold text-xs text-indigo-700"><?= e($u['level']) ?></td>
                         <td class="px-4 py-3 text-xs text-slate-600">@<?= e($u['username']) ?> &middot; <?= e($u['email']) ?></td>
@@ -107,14 +107,14 @@ $users = executeQuery('SELECT id_user, nama_user, level, email, username, status
                         <td class="px-4 py-3 text-right">
                             <?php if ($u['id_user'] !== currentUserId()): ?>
                                 <form method="POST" action="index.php?mnu=user" class="inline"
-                                      onsubmit="return confirm('Delete operator <?= e($u['nama_user']) ?>?');">
+                                      data-confirm="Delete operator <?= e($u['nama_user']) ?>?">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="action" value="delete">
                                     <input type="hidden" name="id_user" value="<?= e($u['id_user']) ?>">
                                     <button type="submit" class="px-2.5 py-1 text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 rounded-lg">Delete</button>
                                 </form>
                             <?php else: ?>
-                                <span class="text-xs text-slate-400">Current session</span>
+                                <span class="text-xs text-slate-600">Current session</span>
                             <?php endif; ?>
                         </td>
                     </tr>

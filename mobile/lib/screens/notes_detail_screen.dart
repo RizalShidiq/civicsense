@@ -134,13 +134,13 @@ class _NotesDetailScreenState extends State<NotesDetailScreen> {
                   ),
                   const SizedBox(height: 12),
                   
-                  // Sync status
+                  // Sync status (WCAG AA compliant contrast)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
                       color: _note.syncStatus == 'complete'
-                          ? AppColors.success.withValues(alpha: 0.1)
-                          : AppColors.warning.withValues(alpha: 0.1),
+                          ? AppColors.successSurface
+                          : AppColors.warningSurface,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
@@ -152,17 +152,17 @@ class _NotesDetailScreenState extends State<NotesDetailScreen> {
                               : Icons.cloud_off,
                           size: 18,
                           color: _note.syncStatus == 'complete'
-                              ? AppColors.success
-                              : AppColors.warning,
+                              ? AppColors.successText
+                              : AppColors.warningText,
                         ),
                         const SizedBox(width: 8),
                         Text(
                           _note.syncStatus == 'complete' ? 'Synced' : 'Offline',
                           style: TextStyle(
                             color: _note.syncStatus == 'complete'
-                                ? AppColors.success
-                                : AppColors.warning,
-                            fontWeight: FontWeight.w500,
+                                ? AppColors.successText
+                                : AppColors.warningText,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],

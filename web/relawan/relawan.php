@@ -44,7 +44,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && $isAdmin) {
     }
 }
 
-$volunteers = executeQuery('SELECT * FROM tb_relawan ORDER BY created_at DESC LIMIT 100')->fetchAll();
+$volunteers = executeQuery(
+    'SELECT id_relawan, nik, nama_relawan, username, email, no_telepon, is_active
+     FROM tb_relawan ORDER BY created_at DESC LIMIT 100'
+)->fetchAll();
 ?>
 
 <div class="space-y-6">
@@ -93,7 +96,7 @@ $volunteers = executeQuery('SELECT * FROM tb_relawan ORDER BY created_at DESC LI
                     <tr>
                         <td class="px-4 py-3">
                             <div class="font-semibold text-slate-900"><?= e($v['nama_relawan']) ?></div>
-                            <div class="text-xs font-mono text-slate-400"><?= e($v['id_relawan']) ?></div>
+                            <div class="text-xs font-mono text-slate-600"><?= e($v['id_relawan']) ?></div>
                         </td>
                         <td class="px-4 py-3 text-xs text-slate-600">
                             <div>@<?= e($v['username']) ?></div>
@@ -117,7 +120,7 @@ $volunteers = executeQuery('SELECT * FROM tb_relawan ORDER BY created_at DESC LI
                                     </button>
                                 </form>
                             <?php else: ?>
-                                <span class="text-xs text-slate-400">Read-only</span>
+                                <span class="text-xs text-slate-600">Read-only</span>
                             <?php endif; ?>
                         </td>
                     </tr>

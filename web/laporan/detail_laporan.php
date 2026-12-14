@@ -70,27 +70,27 @@ $waLogs = executeQuery(
                 <h2 class="text-base font-bold text-slate-900">Structured 5W+1H Incident Intelligence</h2>
                 <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                     <div class="sm:col-span-2">
-                        <dt class="text-xs font-semibold uppercase text-slate-400">What</dt>
+                        <dt class="text-xs font-semibold uppercase text-slate-600">What</dt>
                         <dd class="text-slate-900 font-medium mt-0.5"><?= e($report['what']) ?></dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-semibold uppercase text-slate-400">Where</dt>
+                        <dt class="text-xs font-semibold uppercase text-slate-600">Where</dt>
                         <dd class="text-slate-800 mt-0.5"><?= e($report['where']) ?></dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-semibold uppercase text-slate-400">When</dt>
+                        <dt class="text-xs font-semibold uppercase text-slate-600">When</dt>
                         <dd class="text-slate-800 mt-0.5"><?= e($report['when'] ?: ($report['tanggal'] . ' ' . $report['jam'])) ?></dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-semibold uppercase text-slate-400">Who</dt>
+                        <dt class="text-xs font-semibold uppercase text-slate-600">Who</dt>
                         <dd class="text-slate-800 mt-0.5"><?= e($report['who'] ?: '-') ?></dd>
                     </div>
                     <div>
-                        <dt class="text-xs font-semibold uppercase text-slate-400">Why</dt>
+                        <dt class="text-xs font-semibold uppercase text-slate-600">Why</dt>
                         <dd class="text-slate-800 mt-0.5"><?= e($report['why'] ?: '-') ?></dd>
                     </div>
                     <div class="sm:col-span-2">
-                        <dt class="text-xs font-semibold uppercase text-slate-400">How</dt>
+                        <dt class="text-xs font-semibold uppercase text-slate-600">How</dt>
                         <dd class="text-slate-800 mt-0.5"><?= e($report['how'] ?: '-') ?></dd>
                     </div>
                 </dl>
@@ -149,6 +149,59 @@ $waLogs = executeQuery(
                                 <?php endforeach; ?>
                             </div>
                         </div>
+                    <?php endif; ?>
+
+                    <?php if (!empty($visual['technical']) && is_array($visual['technical'])): ?>
+                        <?php
+                        $tech = $visual['technical'];
+                        $techFields = [
+                            'Model' => $tech['model'] ?? '',
+                            'Manufacturer' => $tech['manufacturer'] ?? '',
+                            'Year of Production' => $tech['year_of_production'] ?? '',
+                            'Specifications' => $tech['specifications'] ?? '',
+                            'Common Usage' => $tech['common_usage'] ?? '',
+                        ];
+                        $techFiltered = array_filter($techFields, static fn($v) => trim((string) $v) !== '');
+                        ?>
+                        <?php if (!empty($techFiltered)): ?>
+                            <div>
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Technical Specifications</h3>
+                                <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                    <?php foreach ($techFiltered as $k => $v): ?>
+                                        <div>
+                                            <dt class="font-semibold text-slate-600"><?= e($k) ?></dt>
+                                            <dd class="text-slate-900 mt-0.5"><?= e($v) ?></dd>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </dl>
+                            </div>
+                        <?php endif; ?>
+                    <?php endif; ?>
+
+                    <?php if (!empty($visual['historical']) && is_array($visual['historical'])): ?>
+                        <?php
+                        $hist = $visual['historical'];
+                        $histFields = [
+                            'Era' => $hist['era'] ?? '',
+                            'Historical Significance' => $hist['historical_significance'] ?? '',
+                            'Related Events' => $hist['related_events'] ?? '',
+                            'Cultural Context' => $hist['cultural_context'] ?? '',
+                        ];
+                        $histFiltered = array_filter($histFields, static fn($v) => trim((string) $v) !== '');
+                        ?>
+                        <?php if (!empty($histFiltered)): ?>
+                            <div>
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Historical &amp; Civic Context</h3>
+                                <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                                    <?php foreach ($histFiltered as $k => $v): ?>
+                                        <div>
+                                            <dt class="font-semibold text-slate-600"><?= e($k) ?></dt>
+                                            <dd class="text-slate-900 mt-0.5"><?= e($v) ?></dd>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </dl>
+                            </div>
+                        <?php endif; ?>
                     <?php endif; ?>
 
                     <?php if (!empty($visual['relationships'])): ?>
@@ -215,7 +268,7 @@ $waLogs = executeQuery(
                         <source src="<?= e($report['media_path']) ?>">
                     </video>
                 <?php else: ?>
-                    <div class="p-6 rounded-xl bg-slate-50 text-center text-xs text-slate-400">No media attached</div>
+                    <div class="p-6 rounded-xl bg-slate-50 text-center text-xs text-slate-600">No media attached</div>
                 <?php endif; ?>
                 <div class="text-xs text-slate-500">
                     Face-blur status: <span class="font-mono font-semibold"><?= e($report['face_detection_status']) ?></span>
@@ -224,12 +277,12 @@ $waLogs = executeQuery(
 
             <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-2 text-xs">
                 <h2 class="text-sm font-bold text-slate-900 mb-2">Metadata &amp; Provenance</h2>
-                <div><span class="text-slate-400">Reporter:</span> <span class="font-semibold text-slate-800"><?= e(getRelawanNameById($report['id_relawan'])) ?></span></div>
-                <div><span class="text-slate-400">Device:</span> <span class="text-slate-700"><?= e($report['device_info'] ?: '-') ?></span></div>
-                <div><span class="text-slate-400">Language:</span> <span class="text-slate-700"><?= e($report['language']) ?></span></div>
+                <div><span class="text-slate-600">Reporter:</span> <span class="font-semibold text-slate-800"><?= e(getRelawanNameById($report['id_relawan'])) ?></span></div>
+                <div><span class="text-slate-600">Device:</span> <span class="text-slate-700"><?= e($report['device_info'] ?: '-') ?></span></div>
+                <div><span class="text-slate-600">Language:</span> <span class="text-slate-700"><?= e($report['language']) ?></span></div>
                 <?php if ($report['latitude'] !== null && $report['longitude'] !== null): ?>
                     <div>
-                        <span class="text-slate-400">Coordinates:</span>
+                        <span class="text-slate-600">Coordinates:</span>
                         <a class="text-indigo-600 hover:underline font-mono"
                            target="_blank" rel="noopener noreferrer"
                            href="https://www.google.com/maps?q=<?= e($report['latitude']) ?>,<?= e($report['longitude']) ?>">

@@ -1,19 +1,6 @@
-// FILE LOCATION: lib/screens/language_selector_screen.dart
-//
-// File ini REPLACE language_selector_screen.dart yang lama
-//
-// Perubahan utama:
-// 1. Import provider
-// 2. Update locale via Provider saat continue
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 import '../config/app_colors.dart';
-import '../services/storage_service.dart';
-import '../services/api_key_service.dart';
-import '../models/api_key_model.dart';
 import '../config/constants.dart';
 import '../providers/locale_provider.dart';
 import 'setup_api_screen.dart';
@@ -244,17 +231,12 @@ class _LanguageSelectorScreenState extends State<LanguageSelectorScreen> {
     );
   }
 
-  // IMPORTANT: Update locale via Provider saat continue
   Future<void> _continueToApp() async {
     if (_selectedLanguage != null) {
-      print('[LanguageSelector] User selected: $_selectedLanguage');
-      
-      // IMPORTANT: Update locale menggunakan Provider
       final localeProvider = Provider.of<LocaleProvider>(context, listen: false);
       await localeProvider.setLocale(_selectedLanguage!);
 
       if (mounted) {
-        print('[LanguageSelector] Navigating to API setup screen');
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
             builder: (context) => const SetupApiScreen(),

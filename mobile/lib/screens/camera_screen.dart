@@ -1,3 +1,4 @@
+import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart';
@@ -59,7 +60,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         });
       }
     } catch (e) {
-      print('Camera initialization error: $e');
+      developer.log('Camera initialization error: $e', name: 'CameraScreen');
     }
   }
 
@@ -159,6 +160,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
 
                   // Settings Button
                   IconButton(
+                    tooltip: localizations.settings,
                     icon: const Icon(Icons.settings, color: Colors.white, size: 28),
                     onPressed: () {
                       Navigator.push(
@@ -180,6 +182,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
               radius: screenWidth * 0.06, // Responsive radius
               backgroundColor: Colors.black54,
               child: IconButton(
+                tooltip: localizations.flash,
                 icon: Icon(
                   _getFlashIcon(),
                   color: _flashMode == FlashMode.off ? Colors.white : Colors.yellow,
@@ -218,14 +221,18 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
                           // Gallery Button
                           _buildControlButton(
                             icon: Icons.photo_library,
+                            tooltip: localizations.gallery,
                             onPressed: _pickFromGallery,
                             iconSize: screenWidth * 0.07,
                             buttonSize: screenWidth * 0.14,
                           ),
 
-                          // Shutter Button with improved hit area
-                          GestureDetector(
-                            onTap: _takePicture,
+                          // Shutter Button with accessible Semantics label
+                          Semantics(
+                            button: true,
+                            label: localizations.takePhoto,
+                            child: GestureDetector(
+                              onTap: _takePicture,
                             child: Container(
                               // Increased touch area for better accessibility
                               width: screenWidth * 0.2,
@@ -256,11 +263,13 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
                                 ),
                               ),
                             ),
+                            ),
                           ),
 
                           // Switch Camera Button
                           _buildControlButton(
                             icon: Icons.flip_camera_ios,
+                            tooltip: localizations.switchCamera,
                             onPressed: _switchCamera,
                             iconSize: screenWidth * 0.07,
                             buttonSize: screenWidth * 0.14,
@@ -284,6 +293,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
   // History Button dengan Badge Counter
   Widget _buildHistoryButton() {
     return IconButton(
+      tooltip: 'History',
       icon: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -333,6 +343,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
   // Helper method for building responsive control buttons
   Widget _buildControlButton({
     required IconData icon,
+    required String tooltip,
     required VoidCallback onPressed,
     required double iconSize,
     required double buttonSize,
@@ -352,6 +363,7 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         ],
       ),
       child: IconButton(
+        tooltip: tooltip,
         icon: Icon(
           icon,
           color: Colors.white,
@@ -363,9 +375,11 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
   }
 
   Future<void> _takePicture() async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
     try {
-      await _controller!.setFlashMode(_flashMode);
-      final XFile image = await _controller!.takePicture();
+      await controller.setFlashMode(_flashMode);
+      final XFile image = await controller.takePicture();
 
       if (mounted) {
         Navigator.push(
@@ -374,12 +388,11 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
             builder: (context) => AnalysisScreen(imagePath: image.path),
           ),
         ).then((_) {
-          // Reload count setelah analysis selesai
-          _loadItemCount();
+          if (mounted) _loadItemCount();
         });
       }
     } catch (e) {
-      print('Error taking picture: $e');
+      developer.log('Error taking picture: $e', name: 'CameraScreen');
     }
   }
 
@@ -406,39 +419,46 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
             builder: (context) => AnalysisScreen(imagePath: image.path),
           ),
         ).then((_) {
-          // Reload count setelah analysis selesai
-          _loadItemCount();
+          if (mounted) _loadItemCount();
         });
       }
     } catch (e) {
-      print('Error picking from gallery: $e');
+      developer.log('Error picking from gallery: $e', name: 'CameraScreen');
     }
   }
 
   Future<void> _switchCamera() async {
-    if (_cameras == null || _cameras!.length < 2) return;
+    final cameras = _cameras;
+    final current = _controller;
+    if (cameras == null || cameras.length < 2 || current == null) return;
 
-    final newCamera = _controller!.description == _cameras!.first
-        ? _cameras!.last
-        : _cameras!.first;
+    final newCamera = current.description == cameras.first
+        ? cameras.last
+        : cameras.first;
 
-    await _controller!.dispose();
+    await current.dispose();
 
-    _controller = CameraController(
+    final nextController = CameraController(
       newCamera,
       ResolutionPreset.high,
       enableAudio: false,
       imageFormatGroup: ImageFormatGroup.jpeg,
     );
-    await _controller!.initialize();
-    await _controller!.setFlashMode(_flashMode);
+    await nextController.initialize();
+    await nextController.setFlashMode(_flashMode);
 
-    if (mounted) {
-      setState(() {});
+    if (!mounted) {
+      await nextController.dispose();
+      return;
     }
+    setState(() {
+      _controller = nextController;
+    });
   }
 
   Future<void> _toggleFlash() async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
     switch (_flashMode) {
       case FlashMode.off:
         _flashMode = FlashMode.auto;
@@ -453,8 +473,10 @@ class _CameraScreenState extends State<CameraScreen> with WidgetsBindingObserver
         _flashMode = FlashMode.off;
     }
 
-    await _controller!.setFlashMode(_flashMode);
-    setState(() {});
+    await controller.setFlashMode(_flashMode);
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   IconData _getFlashIcon() {

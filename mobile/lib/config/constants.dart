@@ -1,7 +1,7 @@
 class AppConstants {
   // App Info
   static const String appName = 'CivicSense';
-  static const String appVersion = '8.5.9';
+  static const String appVersion = '9.0.0';
   static const String packageName = 'com.civicsense.app';
   
   // Storage Keys

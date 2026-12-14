@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:uuid/uuid.dart';
 import '../models/api_key_model.dart';
@@ -32,7 +33,7 @@ class ApiKeyService {
           .map((item) => ApiKeyModel.fromJson(Map<String, dynamic>.from(item)))
           .toList();
     } catch (e) {
-      print('[ApiKeyService] Error reading API keys: $e');
+      developer.log('Error reading API keys: $e', name: 'ApiKeyService');
       return [];
     }
   }

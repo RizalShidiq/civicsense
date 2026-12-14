@@ -1,3 +1,4 @@
+import 'dart:developer' as developer;
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 
@@ -26,7 +27,7 @@ class LocationService {
         desiredAccuracy: LocationAccuracy.high,
       );
     } catch (e) {
-      print('Error getting location: $e');
+      developer.log('Error getting location: $e', name: 'LocationService');
       return null;
     }
   }
@@ -43,7 +44,7 @@ class LocationService {
       
       return null;
     } catch (e) {
-      print('Error getting address: $e');
+      developer.log('Error getting address: $e', name: 'LocationService');
       return null;
     }
   }

@@ -19,6 +19,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
   final MaintenanceService _maintenanceService = MaintenanceService();
   final MaintenanceMonitorService _maintenanceMonitor = MaintenanceMonitorService();
   bool _isCheckingPin = false;
+  bool _isRetrying = false;
   bool _showPinInput = false;
 
   @override
@@ -181,9 +182,18 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
 
                 // Retry Button
                 OutlinedButton.icon(
-                  onPressed: _retryConnection,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Check Again'),
+                  onPressed: _isRetrying ? null : _retryConnection,
+                  icon: _isRetrying
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            color: AppColors.primary,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Icon(Icons.refresh),
+                  label: Text(_isRetrying ? 'Checking status...' : 'Check Again'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.primary,
                     side: const BorderSide(color: AppColors.primary),
@@ -302,25 +312,23 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
   }
 
   Future<void> _retryConnection() async {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
-      ),
-    );
+    if (_isRetrying) return;
+    setState(() => _isRetrying = true);
 
-    // Force check using monitor service
-    await _maintenanceMonitor.forceCheckMaintenance();
-
-    if (mounted) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Checking status...'),
-          duration: Duration(seconds: 1),
-        ),
-      );
+    try {
+      final stillInMaintenance = await _maintenanceMonitor.forceCheckMaintenance();
+      if (mounted && stillInMaintenance) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Maintenance is still active. Please try again later.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isRetrying = false);
+      }
     }
   }
 

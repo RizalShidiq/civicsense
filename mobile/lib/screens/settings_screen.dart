@@ -1,14 +1,4 @@
-// FILE LOCATION: lib/screens/settings_screen.dart
-//
-// File ini REPLACE settings_screen.dart yang lama
-//
-// Perubahan utama:
-// 1. Import provider
-// 2. Show dialog untuk ganti bahasa (bukan navigate ke screen baru)
-// 3. Update locale via Provider.of<LocaleProvider>
-// 4. Langsung berubah tanpa navigate
-// 5. TAMBAHAN: API Key management feature
-
+import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
@@ -21,7 +11,8 @@ import '../services/storage_service.dart';
 import '../services/sync_service.dart';
 import '../providers/locale_provider.dart';
 import '../services/api_key_service.dart';
-import './api_key_management_screen.dart';
+import 'api_key_management_screen.dart';
+import 'auth_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -38,6 +29,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Map<String, dynamic> _syncStatus = {};
   String _currentApiKey = '';
   String _backendUrl = '';
+  Map<String, dynamic>? _currentUser;
 
   @override
   void initState() {
@@ -54,6 +46,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     PackageInfo packageInfo = await PackageInfo.fromPlatform();
     Map<String, dynamic> syncStatus = await _syncService.getSyncStatus();
+    final storedUser = await _backendService.getStoredUser();
 
     if (!mounted) return;
     setState(() {
@@ -62,6 +55,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _backendUrl = ServerConfig.backendBaseUrl;
       _appVersion = packageInfo.version;
       _syncStatus = syncStatus;
+      _currentUser = storedUser;
     });
   }
 
@@ -94,6 +88,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           // API Key & Backend Section
           _buildSectionTitle('AI & Command Center'),
+          _buildSettingCard(
+            icon: _currentUser != null ? Icons.verified_user : Icons.login,
+            title: _currentUser != null
+                ? 'Account: ${_currentUser!['name'] ?? _currentUser!['username']}'
+                : 'Sign In / Register Volunteer Account',
+            subtitle: _currentUser != null
+                ? '${_currentUser!['role'] ?? 'Relawan'} — Tap to sign out'
+                : 'Anonymous citizen mode — sign in to sync updates & notes',
+            onTap: _currentUser != null ? _confirmSignOut : _openAuthScreen,
+            trailing: Icon(
+              _currentUser != null ? Icons.logout : Icons.arrow_forward_ios,
+              size: _currentUser != null ? 20 : 16,
+            ),
+          ),
           _buildSettingCard(
             icon: Icons.key,
             title: 'Manage Gemini API Keys',
@@ -251,9 +259,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  // IMPORTANT: Method baru untuk ganti bahasa dengan dialog
   Future<void> _changeLanguage() async {
-    print('[Settings] Opening language selection dialog');
+    developer.log('Opening language selection dialog', name: 'SettingsScreen');
 
     // Show dialog dengan pilihan bahasa
     String? selectedLang = await showDialog<String>(
@@ -284,17 +291,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
 
-    // Jika user pilih bahasa
     if (selectedLang != null && mounted) {
-      print('[Settings] User selected language: $selectedLang');
+      developer.log('User selected language: $selectedLang', name: 'SettingsScreen');
 
-      // IMPORTANT: Update locale menggunakan Provider
-      // listen: false karena kita tidak perlu rebuild widget ini
       final localeProvider =
           Provider.of<LocaleProvider>(context, listen: false);
       await localeProvider.setLocale(selectedLang);
 
-      // Show confirmation toast
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -306,10 +309,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       }
 
-      // Reload settings untuk update tampilan bahasa saat ini
       _loadSettings();
-
-      print('[Settings] Language changed successfully!');
     }
   }
 
@@ -347,6 +347,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Future<void> _openAuthScreen() async {
+    final signedIn = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const AuthScreen()),
+    );
+    if (signedIn == true) {
+      _loadSettings();
+    }
+  }
+
+  Future<void> _confirmSignOut() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sign Out'),
+        content: const Text(
+          'Sign out from Command Center on this device? Local scans remain saved.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            child: const Text('Sign Out'),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true) {
+      await _backendService.logout();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Signed out successfully'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+        _loadSettings();
+      }
+    }
+  }
+
   Future<void> _manageApiKeys() async {
     await Navigator.push(
       context,
@@ -366,8 +411,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         content: TextField(
           controller: controller,
           decoration: const InputDecoration(
-            labelText: 'Base URL',
-            hintText: 'http://10.0.2.2:8080',
+            labelText: 'Base URL (https:// recommended)',
+            hintText: 'https://civicsense.example.com',
           ),
         ),
         actions: [
@@ -385,17 +430,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
     controller.dispose();
 
     if (saved != null && saved.isNotEmpty) {
+      if (!ServerConfig.isValidBackendUrl(saved)) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Invalid URL. Must start with https:// or http://'),
+              backgroundColor: AppColors.error,
+            ),
+          );
+        }
+        return;
+      }
       await ServerConfig.setBackendBaseUrl(saved);
       final reachable = await _backendService.testConnection();
+      final cleartextWarn = ServerConfig.isCleartextNonLocal(saved);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               reachable
-                  ? 'Backend URL saved & connection verified!'
+                  ? (cleartextWarn
+                      ? 'Connected (warning: using unencrypted HTTP on remote host).'
+                      : 'Backend URL saved & connection verified!')
                   : 'Backend URL saved (server currently unreachable).',
             ),
-            backgroundColor: reachable ? AppColors.success : AppColors.warning,
+            backgroundColor: reachable && !cleartextWarn
+                ? AppColors.success
+                : AppColors.warning,
           ),
         );
       }

@@ -26,6 +26,9 @@ if ($username === '' || $password === '') {
     sendResponse(false, 'Username/email and password are required.', null, 400);
 }
 
+// Per-account rate limit prevents distributed credential stuffing against a single account
+enforceRateLimit('api_login_account', 15, 60, strtolower($username));
+
 try {
     // 1. Check volunteers table first
     $stmt = executeQuery(

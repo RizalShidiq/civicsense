@@ -65,8 +65,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $newId = (int) getLastInsertId();
             logActivity(currentUserId(), 'create_web_report', "Created Report #$newId via web portal");
             $flash = "Report #$newId submitted successfully.";
-        } catch (Throwable $e) {
+        } catch (InvalidArgumentException $e) {
             $error = $e->getMessage();
+        } catch (Throwable $e) {
+            error_log('[CivicSense Web Report] ' . $e->getMessage());
+            $error = 'Failed to submit report due to a server error. Please try again.';
         }
     }
 }

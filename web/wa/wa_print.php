@@ -5,8 +5,15 @@ requireRoles(['Admin', 'Staf', 'Pimpinan']);
 // Fixes missing WHERE id_laporan filter & SQL injection in legacy wa_print.php
 $pk = (int) ($_GET['pk'] ?? 0);
 $rows = $pk > 0
-    ? executeQuery('SELECT * FROM tb_wa WHERE id_laporan = ? ORDER BY id_wa DESC', [$pk])->fetchAll()
-    : executeQuery('SELECT * FROM tb_wa ORDER BY id_wa DESC LIMIT 200')->fetchAll();
+    ? executeQuery(
+        'SELECT id_wa, tanggal, nama_wa, pesan, status
+         FROM tb_wa WHERE id_laporan = ? ORDER BY id_wa DESC',
+        [$pk]
+    )->fetchAll()
+    : executeQuery(
+        'SELECT id_wa, tanggal, nama_wa, pesan, status
+         FROM tb_wa ORDER BY id_wa DESC LIMIT 200'
+    )->fetchAll();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -14,8 +21,9 @@ $rows = $pk > 0
     <meta charset="UTF-8">
     <title>CivicSense &mdash; WhatsApp Ingestion Log</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="../assets/app.js" defer></script>
 </head>
-<body class="p-8 bg-white text-slate-900" onload="window.print()">
+<body class="p-8 bg-white text-slate-900" data-autoprint="true">
     <h1 class="text-xl font-bold mb-1">CivicSense &mdash; WhatsApp Logs <?= $pk > 0 ? "(Report #$pk)" : '' ?></h1>
     <p class="text-xs text-slate-500 mb-6">Generated <?= e(date('Y-m-d H:i')) ?> by <?= e(currentUserName()) ?></p>
     <table class="w-full border-collapse border border-slate-300 text-xs">

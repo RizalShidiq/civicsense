@@ -207,9 +207,31 @@ class StorageService {
   // ============================================================
 
   static Future<void> addToOfflineQueue(Map<String, dynamic> data) async {
-    List<String> queue = _prefs?.getStringList(AppConstants.keyOfflineQueue) ?? [];
-    queue.add(json.encode(data));
-    await _prefs?.setStringList(AppConstants.keyOfflineQueue, queue);
+    final queue = getOfflineQueue();
+    final type = data['type'];
+    final payload = data['data'];
+
+    // Deduplicate queued edits for the same analysis or notes analysis_id
+    if (type == 'notes' && payload is Map && payload['analysis_id'] != null) {
+      final targetId = payload['analysis_id'];
+      queue.removeWhere(
+        (item) =>
+            item['type'] == 'notes' &&
+            item['data'] is Map &&
+            (item['data'] as Map)['analysis_id'] == targetId,
+      );
+    } else if (type == 'analysis' && payload is Map && payload['id'] != null) {
+      final targetId = payload['id'];
+      queue.removeWhere(
+        (item) =>
+            item['type'] == 'analysis' &&
+            item['data'] is Map &&
+            (item['data'] as Map)['id'] == targetId,
+      );
+    }
+
+    queue.add(data);
+    await replaceOfflineQueue(queue);
   }
 
   static List<Map<String, dynamic>> getOfflineQueue() {

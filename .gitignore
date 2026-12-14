@@ -22,6 +22,12 @@ error_log
 # PHP / Composer
 web/vendor/
 
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
 # Flutter / Dart
 mobile/.dart_tool/
 mobile/.flutter-plugins

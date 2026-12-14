@@ -1,3 +1,6 @@
+import 'dart:developer' as developer;
+import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -13,6 +16,52 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    developer.log(
+      'Flutter framework error: ${details.exceptionAsString()}',
+      name: 'CivicSense',
+      error: details.exception,
+      stackTrace: details.stack,
+    );
+  };
+
+  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+    developer.log(
+      'Uncaught platform error: $error',
+      name: 'CivicSense',
+      error: error,
+      stackTrace: stack,
+    );
+    return true;
+  };
+
+  if (kReleaseMode) {
+    ErrorWidget.builder = (FlutterErrorDetails details) {
+      return const Material(
+        color: AppColors.background,
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                SizedBox(height: 12),
+                Text(
+                  'Something went wrong while rendering this screen.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 15, color: AppColors.textPrimary),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    };
+  }
+
   await StorageService.init();
 
   MaintenanceMonitorService().initialize(navigatorKey);

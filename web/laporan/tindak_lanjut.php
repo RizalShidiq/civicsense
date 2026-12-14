@@ -14,35 +14,44 @@ if (!$report) {
     return;
 }
 
+$canMutate = in_array(currentUserRole(), ['Admin', 'Staf'], true);
 $flash = '';
+$error = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     requireValidCsrf();
-    $jenis = (string) ($_POST['jenis_tindakan'] ?? 'Follow Up');
-    $priority = (string) ($_POST['priority'] ?? 'Medium');
-    $deskripsi = sanitizeText($_POST['deskripsi_tindakan'] ?? '', 2000);
-    $pesan = sanitizeText($_POST['pesan_tindakan'] ?? '', 1000);
+    if (!$canMutate) {
+        http_response_code(403);
+        $error = 'Read-only access: only Admin and Staf can record follow-up actions.';
+    } else {
+        $jenis = (string) ($_POST['jenis_tindakan'] ?? 'Follow Up');
+        $priority = (string) ($_POST['priority'] ?? 'Medium');
+        $deskripsi = sanitizeText($_POST['deskripsi_tindakan'] ?? '', 2000);
+        $pesan = sanitizeText($_POST['pesan_tindakan'] ?? '', 1000);
 
-    if (!in_array($jenis, ['Follow Up', 'Verifikasi', 'Penolakan', 'Penyelesaian', 'Eskalasi'], true)) {
-        $jenis = 'Follow Up';
-    }
-    if (!in_array($priority, ['Low', 'Medium', 'High', 'Critical'], true)) {
-        $priority = 'Medium';
-    }
+        if (!in_array($jenis, ['Follow Up', 'Verifikasi', 'Penolakan', 'Penyelesaian', 'Eskalasi'], true)) {
+            $jenis = 'Follow Up';
+        }
+        if (!in_array($priority, ['Low', 'Medium', 'High', 'Critical'], true)) {
+            $priority = 'Medium';
+        }
 
-    if ($deskripsi !== '') {
-        $statusTindakan = ($jenis === 'Penyelesaian') ? 'Selesai' : 'Ditindaklanjuti';
-        executeQuery(
-            'INSERT INTO tb_tindakan
-             (id_laporan, id_user, tanggal_tindakan, jam_tindakan, jenis_tindakan, priority, deskripsi_tindakan, status_tindakan, pesan_tindakan)
-             VALUES (?, ?, CURDATE(), CURTIME(), ?, ?, ?, ?, ?)',
-            [$idLaporan, currentUserId(), $jenis, $priority, $deskripsi, $statusTindakan, $pesan]
-        );
+        if ($deskripsi !== '') {
+            $statusTindakan = ($jenis === 'Penyelesaian') ? 'Selesai' : 'Ditindaklanjuti';
+            $newReportStatus = ($jenis === 'Penyelesaian') ? 'Selesai' : (($jenis === 'Penolakan') ? 'Ditolak' : 'Ditindaklanjuti');
 
-        $newReportStatus = ($jenis === 'Penyelesaian') ? 'Selesai' : (($jenis === 'Penolakan') ? 'Ditolak' : 'Ditindaklanjuti');
-        executeQuery('UPDATE tb_laporan SET status = ? WHERE id_laporan = ?', [$newReportStatus, $idLaporan]);
-        logActivity(currentUserId(), 'create_action', "Recorded $jenis on Report #$idLaporan");
+            runInTransaction(static function () use ($idLaporan, $jenis, $priority, $deskripsi, $statusTindakan, $pesan, $newReportStatus): void {
+                executeQuery(
+                    'INSERT INTO tb_tindakan
+                     (id_laporan, id_user, tanggal_tindakan, jam_tindakan, jenis_tindakan, priority, deskripsi_tindakan, status_tindakan, pesan_tindakan)
+                     VALUES (?, ?, CURDATE(), CURTIME(), ?, ?, ?, ?, ?)',
+                    [$idLaporan, currentUserId(), $jenis, $priority, $deskripsi, $statusTindakan, $pesan]
+                );
+                executeQuery('UPDATE tb_laporan SET status = ? WHERE id_laporan = ?', [$newReportStatus, $idLaporan]);
+            });
 
-        $flash = "Action recorded and Report #$idLaporan updated to $newReportStatus.";
+            logActivity(currentUserId(), 'create_action', "Recorded $jenis on Report #$idLaporan");
+            $flash = "Action recorded and Report #$idLaporan updated to $newReportStatus.";
+        }
     }
 }
 ?>
@@ -57,6 +66,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     <?php if ($flash !== ''): ?>
         <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm"><?= e($flash) ?></div>
     <?php endif; ?>
+    <?php if ($error !== ''): ?>
+        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm"><?= e($error) ?></div>
+    <?php endif; ?>
+    <?php if (!$canMutate): ?>
+        <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
+            Your role (<?= e(currentUserRole()) ?>) has read-only oversight access and cannot submit follow-up actions.
+        </div>
+    <?php else: ?>
 
     <form method="POST" action="index.php?mnu=tindak_lanjut&id=<?= $idLaporan ?>"
           class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
@@ -100,4 +117,5 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             Save Action
         </button>
     </form>
+    <?php endif; ?>
 </div>

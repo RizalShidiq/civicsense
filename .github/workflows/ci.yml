@@ -1,0 +1,63 @@
+name: CivicSense CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  php-backend:
+    name: PHP 8.2 Lint & Security Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: pdo_mysql, gd, curl, fileinfo
+      - name: Lint all PHP files
+        run: find web tests -name "*.php" -print0 | xargs -0 -n1 php -l
+      - name: Run PHP security unit tests
+        run: php tests/php_security_tests.php
+
+  python-privacy-worker:
+    name: Python Privacy Worker Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile check worker
+        run: python -m py_compile privacy-worker/worker.py
+      - name: Run privacy worker unit tests
+        run: python -m unittest discover -s privacy-worker -p "test_*.py" -v
+
+  flutter-mobile:
+    name: Flutter Analyze & Unit Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Static analysis
+        run: flutter analyze
+      - name: Run unit tests
+        run: flutter test
+
+  docker-compose-check:
+    name: Docker Compose Config Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose stack (including privacy profile)
+        run: |
+          cp .env.example .env
+          docker compose --profile privacy config --quiet

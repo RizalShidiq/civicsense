@@ -3,6 +3,8 @@ services:
     image: mysql:8.0
     container_name: civicsense-db
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     environment:
       MYSQL_DATABASE: ${DB_NAME:-civicsense_db}
       MYSQL_USER: ${DB_USER:-civicsense_user}
@@ -13,6 +15,8 @@ services:
       - civicsense_mysql_data:/var/lib/mysql
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    networks:
+      - backend-net
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 10s
@@ -25,6 +29,8 @@ services:
       dockerfile: Dockerfile
     container_name: civicsense-web
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       db:
         condition: service_healthy
@@ -38,20 +44,61 @@ services:
     volumes:
       - ./web:/var/www/html
       - ./web/uploads:/var/www/html/uploads
+    networks:
+      - frontend-net
+      - backend-net
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/api/health.php"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
 
   phpmyadmin:
     image: phpmyadmin:5-apache
     container_name: civicsense-pma
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       db:
         condition: service_healthy
     ports:
-      - "8081:80"
+      - "127.0.0.1:8081:80"
     environment:
       PMA_HOST: db
       PMA_USER: ${DB_USER:-civicsense_user}
       PMA_PASSWORD: ${DB_PASS:-civicsense_dev_pass}
+    networks:
+      - frontend-net
+      - backend-net
+
+  privacy-worker:
+    build:
+      context: ./privacy-worker
+      dockerfile: Dockerfile
+    container_name: civicsense-privacy-worker
+    profiles: ["privacy"]
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      CIVICSENSE_API_URL: http://web
+      POLL_INTERVAL_SECONDS: "5"
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks:
+      - frontend-net
+
+networks:
+  frontend-net:
+  backend-net:
+    internal: true
 
 volumes:
   civicsense_mysql_data:

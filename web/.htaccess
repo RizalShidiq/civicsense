@@ -4,8 +4,15 @@
 
 Options -Indexes -MultiViews
 
-# Deny access to dotfiles, environment files, SQL dumps, logs, and composer files
-<FilesMatch "(^\.|\.(env|sql|log|bak|zip|md|json|lock|sh|yml|yaml)$)">
+# Block direct HTTP access to internal directories and git metadata
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule (^|/)\.git - [F,L]
+    RewriteRule ^(config|partials|bin)(/|$) - [F,L]
+</IfModule>
+
+# Deny access to dotfiles, environment files, prompt templates, SQL dumps, logs, and composer files
+<FilesMatch "(^\.|\.(env|sql|log|bak|zip|md|json|lock|sh|yml|yaml|txt)$)">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>
@@ -15,11 +22,26 @@ Options -Indexes -MultiViews
     </IfModule>
 </FilesMatch>
 
+# Explicitly allow public standard perimeter discovery files
+<Files "robots.txt">
+    <IfModule mod_authz_core.c>
+        Require all granted
+    </IfModule>
+</Files>
+<Files "security.txt">
+    <IfModule mod_authz_core.c>
+        Require all granted
+    </IfModule>
+</Files>
+
 # Security Headers
 <IfModule mod_headers.c>
     Header always set X-Content-Type-Options "nosniff"
     Header always set X-Frame-Options "SAMEORIGIN"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     Header always set Permissions-Policy "geolocation=(self), camera=(self), microphone=()"
+    Header always set Strict-Transport-Security "max-age=31536000" env=HTTPS
+    # Strict script-src without 'unsafe-inline' (all app JS lives in /assets/app.js)
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
     Header always unset X-Powered-By
 </IfModule>

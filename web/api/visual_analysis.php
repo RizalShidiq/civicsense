@@ -20,18 +20,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     sendResponse(false, 'Method not allowed. Use POST.', null, 405);
 }
 
-// Optional Bearer authentication
+// Resolve Bearer authentication (required for updates & save_notes; configurable for new inserts)
 $actorId = null;
+$actorRole = '';
+$actorType = '';
+$isAuthenticated = false;
+$claims = null;
 $bearer = getBearerToken();
 if ($bearer !== null) {
     $claims = verifyApiToken($bearer);
     if ($claims === null) {
         sendResponse(false, 'Invalid or expired authentication token.', null, 401);
     }
-    if (($claims['account_type'] ?? '') === 'volunteer') {
-        $actorId = (string) $claims['sub'];
+    $isAuthenticated = true;
+    $actorRole = (string) ($claims['role'] ?? '');
+    $actorType = (string) ($claims['account_type'] ?? '');
+    if ($actorType === 'volunteer') {
+        $actorId = (string) ($claims['sub'] ?? '');
     }
 }
+$isOperator = $isAuthenticated && $actorType === 'operator' && in_array($actorRole, ['Admin', 'Staf'], true);
+$allowAnonymousInsert = (bool) env('ALLOW_ANONYMOUS_MOBILE_REPORTS', true);
 
 $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
 if (stripos($contentType, 'application/json') !== false) {
@@ -53,23 +62,40 @@ if (stripos($contentType, 'application/json') !== false) {
 try {
     // -------------------------------------------------------------------------
     // Action: Save / Update Quick Notes linked to a Visual AI Analysis
+    // Requires Bearer authentication + report ownership (or Admin/Staf role)
     // -------------------------------------------------------------------------
     if ($action === 'save_notes') {
+        if (!$isAuthenticated) {
+            sendResponse(false, 'Authentication required to update report notes.', null, 401);
+        }
+
         $analysisId = sanitizeText($data['analysis_id'] ?? '', 64);
         $content = sanitizeText($data['content'] ?? '', 5000);
         if ($analysisId === '' || $content === '') {
             sendResponse(false, 'Both analysis_id and content are required.', null, 400);
         }
 
-        $stmt = executeQuery(
-            'UPDATE tb_laporan SET user_notes = ?, updated_at = NOW() WHERE client_analysis_id = ?',
-            [$content, $analysisId]
-        );
-        if ($stmt->rowCount() === 0) {
+        $target = executeQuery(
+            'SELECT id_laporan, id_relawan FROM tb_laporan WHERE client_analysis_id = ? LIMIT 1',
+            [$analysisId]
+        )->fetch();
+        if (!$target) {
             sendResponse(false, 'No synced report found for this analysis_id.', null, 404);
         }
 
-        logActivity($actorId, 'sync_visual_notes', "Updated notes for analysis $analysisId");
+        $isOwner = $actorId !== null
+            && $target['id_relawan'] !== null
+            && hash_equals((string) $target['id_relawan'], $actorId);
+        if (!$isOperator && !$isOwner) {
+            sendResponse(false, 'Forbidden: you do not own this report.', null, 403);
+        }
+
+        executeQuery(
+            'UPDATE tb_laporan SET user_notes = ?, updated_at = NOW() WHERE id_laporan = ?',
+            [$content, (int) $target['id_laporan']]
+        );
+
+        logActivity($actorId ?? (is_array($claims) ? (string) ($claims['sub'] ?? '') : null), 'sync_visual_notes', "Updated notes for analysis $analysisId");
         sendResponse(true, 'Field notes synced successfully.', ['analysis_id' => $analysisId]);
     }
 
@@ -77,6 +103,9 @@ try {
     // Action: Save / Upsert CivicSense Visual AI Analysis
     // -------------------------------------------------------------------------
     $clientAnalysisId = sanitizeText($data['id'] ?? '', 64);
+    if ($clientAnalysisId !== '' && !preg_match('/^[a-zA-Z0-9._-]{4,64}$/', $clientAnalysisId)) {
+        sendResponse(false, 'Invalid client analysis id format.', null, 400);
+    }
     if ($clientAnalysisId === '') {
         $clientAnalysisId = 'vis_' . bin2hex(random_bytes(8));
     }
@@ -161,6 +190,27 @@ try {
 
     $deviceInfo = sanitizeText($metadata['device_info'] ?? '', 120);
 
+    // Check existing record BEFORE persisting any uploaded image to disk
+    $existing = executeQuery(
+        'SELECT id_laporan, id_relawan, media_path, thumbnail_path, media_type, media_size, face_detection_status
+         FROM tb_laporan WHERE client_analysis_id = ? LIMIT 1',
+        [$clientAnalysisId]
+    )->fetch();
+
+    if ($existing) {
+        if (!$isAuthenticated) {
+            sendResponse(false, 'Authentication required to update an existing report.', null, 401);
+        }
+        $isOwner = $actorId !== null
+            && $existing['id_relawan'] !== null
+            && hash_equals((string) $existing['id_relawan'], $actorId);
+        if (!$isOperator && !$isOwner) {
+            sendResponse(false, 'Forbidden: you do not have permission to modify this report.', null, 403);
+        }
+    } elseif (!$isAuthenticated && !$allowAnonymousInsert) {
+        sendResponse(false, 'Authentication required to submit mobile visual reports.', null, 401);
+    }
+
     // Optional photo upload
     $mediaType = 'none';
     $mediaPath = null;
@@ -170,7 +220,7 @@ try {
 
     if (isset($_FILES['image']) && ($_FILES['image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
         $stored = validateAndStoreUpload($_FILES['image'], REPORTS_UPLOAD_PATH, false);
-        $mediaType = 'image';
+        $mediaType = $stored['media_type'];
         $mediaPath = $stored['relative_path'];
         $mediaSize = $stored['size'];
         $faceStatus = 'pending';
@@ -188,13 +238,6 @@ try {
             $actorId = null;
         }
     }
-
-    // Idempotent upsert by client_analysis_id
-    $existing = executeQuery(
-        'SELECT id_laporan, media_path, thumbnail_path, media_type, media_size, face_detection_status
-         FROM tb_laporan WHERE client_analysis_id = ? LIMIT 1',
-        [$clientAnalysisId]
-    )->fetch();
 
     if ($existing) {
         $reportId = (int) $existing['id_laporan'];

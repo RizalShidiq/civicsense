@@ -2,7 +2,10 @@
 require_once dirname(__DIR__) . '/config/app.php';
 requireRoles(['Admin', 'Staf', 'Pimpinan']);
 
-$rows = executeQuery('SELECT * FROM tb_laporan ORDER BY id_laporan DESC LIMIT 200')->fetchAll();
+$rows = executeQuery(
+    'SELECT id_laporan, tanggal, source, kategori, `what`, `where`, status
+     FROM tb_laporan ORDER BY id_laporan DESC LIMIT 200'
+)->fetchAll();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -10,8 +13,9 @@ $rows = executeQuery('SELECT * FROM tb_laporan ORDER BY id_laporan DESC LIMIT 20
     <meta charset="UTF-8">
     <title>CivicSense &mdash; Printable Incident Report Summary</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="../assets/app.js" defer></script>
 </head>
-<body class="p-8 bg-white text-slate-900" onload="window.print()">
+<body class="p-8 bg-white text-slate-900" data-autoprint="true">
     <h1 class="text-xl font-bold mb-1">CivicSense &mdash; Unified Incident Report Log</h1>
     <p class="text-xs text-slate-500 mb-6">Generated <?= e(date('Y-m-d H:i')) ?> by <?= e(currentUserName()) ?></p>
     <table class="w-full border-collapse border border-slate-300 text-xs">

@@ -10,8 +10,9 @@ $rows = executeQuery('SELECT id_relawan, nik, nama_relawan, no_telepon, email, i
     <meta charset="UTF-8">
     <title>CivicSense &mdash; Volunteer Directory</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="../assets/app.js" defer></script>
 </head>
-<body class="p-8 bg-white text-slate-900" onload="window.print()">
+<body class="p-8 bg-white text-slate-900" data-autoprint="true">
     <h1 class="text-xl font-bold mb-1">CivicSense &mdash; Volunteer Directory (PII Masked)</h1>
     <p class="text-xs text-slate-500 mb-6">Generated <?= e(date('Y-m-d H:i')) ?> by <?= e(currentUserName()) ?></p>
     <table class="w-full border-collapse border border-slate-300 text-xs">

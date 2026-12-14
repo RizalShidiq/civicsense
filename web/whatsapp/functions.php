@@ -9,6 +9,11 @@
 
 require_once dirname(__DIR__) . '/config/database.php';
 
+if (PHP_SAPI !== 'cli' && realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
 function sendFonnteMessage(string $target, string $message): bool
 {
     $token = (string) env('FONNTE_API_TOKEN', '');
@@ -44,7 +49,8 @@ function sendFonnteMessage(string $target, string $message): bool
 
 function downloadSafeWebhookMedia(string $url): ?array
 {
-    if (!isSafeExternalUrl($url)) {
+    $resolved = resolveSafeExternalUrl($url);
+    if ($resolved === null) {
         error_log('[CivicSense WA] Blocked unsafe/SSRF media URL.');
         return null;
     }
@@ -60,10 +66,14 @@ function downloadSafeWebhookMedia(string $url): ?array
         return null;
     }
 
+    // Pin resolved public IP via CURLOPT_RESOLVE to block DNS rebinding between check and fetch
+    $pinIp = strpos($resolved['ip'], ':') !== false ? '[' . $resolved['ip'] . ']' : $resolved['ip'];
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_FILE => $fp,
         CURLOPT_FOLLOWLOCATION => false, // Prevent redirect-based SSRF
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+        CURLOPT_RESOLVE => ["{$resolved['host']}:{$resolved['port']}:{$pinIp}"],
         CURLOPT_TIMEOUT => 25,
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_MAXFILESIZE => 25 * 1024 * 1024,
@@ -115,16 +125,22 @@ function callGeminiForWhatsApp(string $userMessage, string $senderName, string $
 
     $templatePath = __DIR__ . '/prompt_template.txt';
     $template = is_file($templatePath) ? (string) file_get_contents($templatePath) : '';
-    $prompt = str_replace(
+    $systemText = str_replace(
         ['{{NAMA_PENGGUNA}}', '{{NOMOR_PENGIRIM}}'],
         [$senderName, $senderNumber],
         $template
     );
-    $prompt .= "\n\nCitizen Message:\n" . $userMessage;
 
+    // Isolate system instructions from untrusted citizen text using Gemini's native systemInstruction
     $payload = [
+        'systemInstruction' => [
+            'parts' => [['text' => $systemText]],
+        ],
         'contents' => [
-            ['parts' => [['text' => $prompt]]],
+            [
+                'role' => 'user',
+                'parts' => [['text' => $userMessage]],
+            ],
         ],
         'generationConfig' => [
             'temperature' => 0.2,

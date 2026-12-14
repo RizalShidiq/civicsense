@@ -1,6 +1,7 @@
 FROM php:8.2-apache
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
+        curl \
         libpng-dev \
         libjpeg62-turbo-dev \
         libwebp-dev \
@@ -21,8 +22,13 @@ RUN { \
       echo "log_errors = On"; \
     } > /usr/local/etc/php/conf.d/civicsense.ini
 
-# Allow .htaccess overrides inside /var/www/html
-RUN sed -i 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf
+# Harden Apache server tokens and allow .htaccess overrides inside /var/www/html
+RUN sed -i 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf \
+    && { \
+      echo "ServerTokens Prod"; \
+      echo "ServerSignature Off"; \
+    } > /etc/apache2/conf-available/civicsense-security.conf \
+    && a2enconf civicsense-security
 
 WORKDIR /var/www/html
 COPY . /var/www/html
@@ -31,3 +37,6 @@ RUN chown -R www-data:www-data /var/www/html/uploads \
     && chmod -R 755 /var/www/html/uploads
 
 EXPOSE 80
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD curl -fsS http://localhost/api/health.php || exit 1

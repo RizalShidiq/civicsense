@@ -6,8 +6,15 @@ requireRoles(['Admin', 'Staf', 'Pimpinan']);
 
 $filterReportId = (int) ($_GET['id'] ?? 0);
 $logs = $filterReportId > 0
-    ? executeQuery('SELECT * FROM tb_wa WHERE id_laporan = ? ORDER BY id_wa DESC LIMIT 100', [$filterReportId])->fetchAll()
-    : executeQuery('SELECT * FROM tb_wa ORDER BY id_wa DESC LIMIT 100')->fetchAll();
+    ? executeQuery(
+        'SELECT id_wa, id_laporan, tanggal, jam, nama_wa, pesan, status
+         FROM tb_wa WHERE id_laporan = ? ORDER BY id_wa DESC LIMIT 100',
+        [$filterReportId]
+    )->fetchAll()
+    : executeQuery(
+        'SELECT id_wa, id_laporan, tanggal, jam, nama_wa, pesan, status
+         FROM tb_wa ORDER BY id_wa DESC LIMIT 100'
+    )->fetchAll();
 ?>
 
 <div class="space-y-5">
@@ -38,7 +45,7 @@ $logs = $filterReportId > 0
                         <tr>
                             <td class="px-4 py-3 align-top whitespace-nowrap">
                                 <div class="font-semibold text-slate-900"><?= e($w['nama_wa'] ?: 'Unknown') ?></div>
-                                <div class="text-xs text-slate-400"><?= e(formatDateReadable($w['tanggal'])) ?> <?= e($w['jam']) ?></div>
+                                <div class="text-xs text-slate-600"><?= e(formatDateReadable($w['tanggal'])) ?> <?= e($w['jam']) ?></div>
                             </td>
                             <td class="px-4 py-3 align-top max-w-lg text-slate-700"><?= e($w['pesan']) ?></td>
                             <td class="px-4 py-3 align-top">
@@ -49,7 +56,7 @@ $logs = $filterReportId > 0
                                     <a href="index.php?mnu=detail_laporan&id=<?= (int) $w['id_laporan'] ?>"
                                        class="text-xs font-semibold text-indigo-700 hover:underline">Report #<?= (int) $w['id_laporan'] ?></a>
                                 <?php else: ?>
-                                    <span class="text-xs text-slate-400">Not linked</span>
+                                    <span class="text-xs text-slate-600">Not linked</span>
                                 <?php endif; ?>
                             </td>
                         </tr>

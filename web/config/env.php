@@ -4,6 +4,11 @@
  * Loads key=value pairs from .env without requiring external dependencies.
  */
 
+if (PHP_SAPI !== 'cli' && realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
 if (!function_exists('loadEnvFile')) {
     function loadEnvFile(string $path): void
     {

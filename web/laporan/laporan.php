@@ -38,23 +38,31 @@ $where = ['1=1'];
 $params = [];
 
 if (in_array($filterSource, ['mobile_visual_ai', 'mobile_app', 'whatsapp_webhook', 'web_portal'], true)) {
-    $where[] = 'source = ?';
+    $where[] = 'l.source = ?';
     $params[] = $filterSource;
 }
 if (in_array($filterStatus, ['Proses', 'Ditindaklanjuti', 'Selesai', 'Ditolak'], true)) {
-    $where[] = 'status = ?';
+    $where[] = 'l.status = ?';
     $params[] = $filterStatus;
 }
 if ($search !== '') {
     $like = '%' . $search . '%';
-    $where[] = '(`what` LIKE ? OR `where` LIKE ? OR kategori LIKE ?)';
+    $where[] = '(l.`what` LIKE ? OR l.`where` LIKE ? OR l.kategori LIKE ?)';
     $params[] = $like;
     $params[] = $like;
     $params[] = $like;
 }
 
+// Explicit projection avoids loading LONGTEXT visual_analysis_json for 100 list rows
 $reports = executeQuery(
-    'SELECT * FROM tb_laporan WHERE ' . implode(' AND ', $where) . ' ORDER BY id_laporan DESC LIMIT 100',
+    'SELECT l.id_laporan, l.group_id, l.tanggal, l.jam, l.kategori, l.`what`, l.`where`,
+            l.media_path, l.processed_media_path, l.urgency_level, l.source, l.status,
+            g.group_name, g.status AS group_status
+     FROM tb_laporan l
+     LEFT JOIN tb_report_groups g ON g.id_group = l.group_id
+     WHERE ' . implode(' AND ', $where) . '
+     ORDER BY l.id_laporan DESC
+     LIMIT 100',
     $params
 )->fetchAll();
 
@@ -140,18 +148,26 @@ foreach ($reports as $rep) {
                             <td class="px-4 py-3 align-top whitespace-nowrap">
                                 <div class="font-mono text-xs text-slate-500 mb-1">#<?= (int) $r['id_laporan'] ?></div>
                                 <?= sourceBadgeHtml((string) $r['source']) ?>
-                                <div class="text-xs text-slate-400 mt-1"><?= e(formatDateReadable($r['tanggal'])) ?> <?= e($r['jam']) ?></div>
+                                <div class="text-xs text-slate-600 mt-1"><?= e(formatDateReadable($r['tanggal'])) ?> <?= e($r['jam']) ?></div>
                             </td>
                             <td class="px-4 py-3 align-top max-w-md">
                                 <div class="text-xs font-semibold text-indigo-700"><?= e($r['kategori']) ?></div>
                                 <div class="font-semibold text-slate-900 mt-0.5"><?= e($r['what']) ?></div>
                                 <div class="text-xs text-slate-500 mt-1">Where: <?= e($r['where']) ?></div>
-                                <?php if ($clusterSize > 1): ?>
-                                    <a href="index.php?mnu=laporan_serupa&id=<?= (int) $r['id_laporan'] ?>"
-                                       class="inline-block mt-1.5 px-2 py-0.5 text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 rounded">
-                                        Similar Cluster (<?= $clusterSize ?>)
-                                    </a>
-                                <?php endif; ?>
+                                <div class="flex flex-wrap gap-1.5 mt-1.5">
+                                    <?php if (!empty($r['group_name'])): ?>
+                                        <a href="index.php?mnu=laporan_serupa&id=<?= (int) $r['id_laporan'] ?>"
+                                           class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 rounded">
+                                            Group: <?= e($r['group_name']) ?> (<?= e($r['group_status']) ?>)
+                                        </a>
+                                    <?php endif; ?>
+                                    <?php if ($clusterSize > 1): ?>
+                                        <a href="index.php?mnu=laporan_serupa&id=<?= (int) $r['id_laporan'] ?>"
+                                           class="inline-block px-2 py-0.5 text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 rounded">
+                                            Similar Cluster (<?= $clusterSize ?>)
+                                        </a>
+                                    <?php endif; ?>
+                                </div>
                             </td>
                             <td class="px-4 py-3 align-top whitespace-nowrap">
                                 <?php if (!empty($r['processed_media_path'])): ?>
@@ -159,7 +175,7 @@ foreach ($reports as $rep) {
                                 <?php elseif (!empty($r['media_path'])): ?>
                                     <span class="inline-block px-2 py-0.5 text-[11px] bg-slate-100 text-slate-700 rounded">Original Media</span>
                                 <?php else: ?>
-                                    <span class="text-xs text-slate-400">Text only</span>
+                                    <span class="text-xs text-slate-600">Text only</span>
                                 <?php endif; ?>
                             </td>
                             <td class="px-4 py-3 align-top whitespace-nowrap space-y-1">
@@ -173,7 +189,7 @@ foreach ($reports as $rep) {
                                    class="inline-block px-2.5 py-1.5 text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg">Action</a>
                                 <?php if ($isAdmin): ?>
                                     <form method="POST" action="index.php?mnu=laporan" class="inline"
-                                          onsubmit="return confirm('Delete Report #<?= (int) $r['id_laporan'] ?> permanently?');">
+                                          data-confirm="Delete Report #<?= (int) $r['id_laporan'] ?> permanently?">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="action" value="delete">
                                         <input type="hidden" name="id_laporan" value="<?= (int) $r['id_laporan'] ?>">

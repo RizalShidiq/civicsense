@@ -5,7 +5,13 @@ if (!defined('CIVICSENSE_ENTRY')) {
 requireRoles(['Admin', 'Staf', 'Pimpinan']);
 
 $id = (int) ($_GET['id'] ?? $_POST['anchor_id'] ?? 0);
-$anchor = $id > 0 ? executeQuery('SELECT * FROM tb_laporan WHERE id_laporan = ? LIMIT 1', [$id])->fetch() : null;
+$anchor = $id > 0
+    ? executeQuery(
+        'SELECT id_laporan, group_id, tanggal, kategori, `what`, `where`
+         FROM tb_laporan WHERE id_laporan = ? LIMIT 1',
+        [$id]
+    )->fetch()
+    : null;
 
 if (!$anchor) {
     echo '<div class="p-6 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-sm">Anchor report not found.</div>';
@@ -16,27 +22,68 @@ $words = preg_split('/\s+/', trim((string) $anchor['what']));
 $prefix = implode(' ', array_slice($words ?: [], 0, 3));
 $likePrefix = '%' . $prefix . '%';
 
+$canMutate = in_array(currentUserRole(), ['Admin', 'Staf'], true);
 $flash = '';
+$error = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     requireValidCsrf();
-    $note = sanitizeText($_POST['keterangan'] ?? 'Resolved as grouped incident cluster', 1000);
-    $ids = array_values(array_filter(array_map('intval', $_POST['report_ids'] ?? []), static fn($v) => $v > 0));
+    if (!$canMutate) {
+        http_response_code(403);
+        $error = 'Read-only access: only Admin and Staf can resolve incident clusters.';
+    } else {
+        $note = sanitizeText($_POST['keterangan'] ?? 'Resolved as grouped incident cluster', 1000);
+        $ids = array_values(array_filter(array_map('intval', $_POST['report_ids'] ?? []), static fn($v) => $v > 0));
 
-    if (!empty($ids)) {
-        $placeholders = implode(',', array_fill(0, count($ids), '?'));
-        executeQuery(
-            "UPDATE tb_laporan SET status = 'Selesai', keterangan = ? WHERE id_laporan IN ($placeholders)",
-            array_merge([$note], $ids)
-        );
-        logActivity(currentUserId(), 'bulk_resolve_cluster', 'Resolved ' . count($ids) . ' similar reports');
-        $flash = 'Marked ' . count($ids) . ' clustered reports as Selesai.';
+        if (!empty($ids)) {
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $groupId = !empty($anchor['group_id']) ? (int) $anchor['group_id'] : null;
+            $groupName = mb_substr($anchor['kategori'] . ': ' . $prefix, 0, 150, 'UTF-8');
+
+            runInTransaction(static function () use ($placeholders, $note, $ids, &$groupId, $groupName, $anchor): void {
+                if ($groupId === null) {
+                    executeQuery(
+                        'INSERT INTO tb_report_groups (group_name, kategori, description, status)
+                         VALUES (?, ?, ?, "Resolved")',
+                        [$groupName, $anchor['kategori'], $note]
+                    );
+                    $groupId = (int) getLastInsertId();
+                } else {
+                    executeQuery(
+                        'UPDATE tb_report_groups SET status = "Resolved", description = ? WHERE id_group = ?',
+                        [$note, $groupId]
+                    );
+                }
+
+                executeQuery(
+                    "UPDATE tb_laporan
+                     SET status = 'Selesai', group_id = ?, keterangan = ?
+                     WHERE id_laporan IN ($placeholders)",
+                    array_merge([$groupId, $note], $ids)
+                );
+            });
+            logActivity(currentUserId(), 'bulk_resolve_cluster', 'Resolved ' . count($ids) . " similar reports in Group #$groupId");
+            $flash = 'Marked ' . count($ids) . " clustered reports as Selesai (Group #$groupId).";
+        }
     }
 }
 
-$similar = executeQuery(
-    'SELECT * FROM tb_laporan WHERE tanggal = ? AND `what` LIKE ? ORDER BY id_laporan DESC',
-    [$anchor['tanggal'], $likePrefix]
-)->fetchAll();
+if (!empty($anchor['group_id'])) {
+    $similar = executeQuery(
+        'SELECT id_laporan, source, status, `what`, `where`
+         FROM tb_laporan
+         WHERE group_id = ? OR (tanggal = ? AND `what` LIKE ?)
+         ORDER BY id_laporan DESC LIMIT 100',
+        [(int) $anchor['group_id'], $anchor['tanggal'], $likePrefix]
+    )->fetchAll();
+} else {
+    $similar = executeQuery(
+        'SELECT id_laporan, source, status, `what`, `where`
+         FROM tb_laporan
+         WHERE tanggal = ? AND `what` LIKE ?
+         ORDER BY id_laporan DESC LIMIT 100',
+        [$anchor['tanggal'], $likePrefix]
+    )->fetchAll();
+}
 ?>
 
 <div class="space-y-5">
@@ -51,6 +98,9 @@ $similar = executeQuery(
     <?php if ($flash !== ''): ?>
         <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm"><?= e($flash) ?></div>
     <?php endif; ?>
+    <?php if ($error !== ''): ?>
+        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm"><?= e($error) ?></div>
+    <?php endif; ?>
 
     <form method="POST" action="index.php?mnu=laporan_serupa&id=<?= (int) $anchor['id_laporan'] ?>" class="space-y-4">
         <?= csrfField() ?>
@@ -62,7 +112,7 @@ $similar = executeQuery(
                     <input type="checkbox" name="report_ids[]" value="<?= (int) $row['id_laporan'] ?>" checked class="mt-1 rounded">
                     <div class="flex-1 text-sm">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="font-mono text-xs text-slate-400">#<?= (int) $row['id_laporan'] ?></span>
+                            <span class="font-mono text-xs text-slate-600">#<?= (int) $row['id_laporan'] ?></span>
                             <?= sourceBadgeHtml((string) $row['source']) ?>
                             <?= statusBadgeHtml((string) $row['status']) ?>
                         </div>
@@ -73,6 +123,7 @@ $similar = executeQuery(
             <?php endforeach; ?>
         </div>
 
+        <?php if ($canMutate): ?>
         <div class="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row gap-3 items-end">
             <div class="flex-1 w-full">
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Cluster Resolution Note</label>
@@ -84,5 +135,6 @@ $similar = executeQuery(
                 Resolve Selected Cluster
             </button>
         </div>
+        <?php endif; ?>
     </form>
 </div>

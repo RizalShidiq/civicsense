@@ -105,7 +105,7 @@ CREATE TABLE IF NOT EXISTS `tb_laporan` (
   `thumbnail_path` VARCHAR(255) DEFAULT NULL,
   `media_size` BIGINT UNSIGNED DEFAULT NULL,
   `processed_media_path` VARCHAR(255) DEFAULT NULL COMMENT 'Face-blurred image produced by privacy worker',
-  `face_detection_status` ENUM('not_applicable', 'pending', 'no_faces', 'faces_blurred', 'error') NOT NULL DEFAULT 'not_applicable',
+  `face_detection_status` ENUM('not_applicable', 'pending', 'processing', 'no_faces', 'faces_blurred', 'error') NOT NULL DEFAULT 'not_applicable',
   `visual_analysis_json` LONGTEXT DEFAULT NULL COMMENT 'Structured Visual AI JSON (objects, persons, technical, historical, relationships)',
   `user_notes` TEXT DEFAULT NULL COMMENT 'Field notes attached by mobile reporter or investigator',
   `device_info` VARCHAR(120) DEFAULT NULL,
@@ -126,6 +126,10 @@ CREATE TABLE IF NOT EXISTS `tb_laporan` (
   KEY `idx_laporan_source` (`source`),
   KEY `idx_laporan_kategori` (`kategori`),
   KEY `idx_laporan_face_status` (`face_detection_status`),
+  KEY `idx_laporan_privacy_queue` (`media_type`, `face_detection_status`, `id_laporan`),
+  KEY `idx_laporan_relawan_id` (`id_relawan`, `id_laporan`),
+  KEY `idx_laporan_status_source_id` (`status`, `source`, `id_laporan`),
+  FULLTEXT KEY `ft_laporan_search` (`what`, `where`, `kategori`),
   CONSTRAINT `fk_laporan_relawan` FOREIGN KEY (`id_relawan`) REFERENCES `tb_relawan` (`id_relawan`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_laporan_group` FOREIGN KEY (`group_id`) REFERENCES `tb_report_groups` (`id_group`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -159,6 +163,7 @@ CREATE TABLE IF NOT EXISTS `tb_tindakan` (
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `tb_wa` (
   `id_wa` INT NOT NULL AUTO_INCREMENT,
+  `external_message_id` VARCHAR(128) DEFAULT NULL COMMENT 'Idempotency key for WhatsApp webhook deduplication',
   `id_laporan` INT DEFAULT NULL,
   `id_relawan` VARCHAR(20) DEFAULT NULL,
   `tanggal` DATE NOT NULL,
@@ -172,6 +177,7 @@ CREATE TABLE IF NOT EXISTS `tb_wa` (
   `keterangan` TEXT DEFAULT NULL,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_wa`),
+  UNIQUE KEY `uq_wa_external_msg` (`external_message_id`),
   KEY `idx_wa_laporan` (`id_laporan`),
   KEY `idx_wa_no_hp` (`no_hp`),
   CONSTRAINT `fk_wa_laporan` FOREIGN KEY (`id_laporan`) REFERENCES `tb_laporan` (`id_laporan`) ON DELETE SET NULL ON UPDATE CASCADE,

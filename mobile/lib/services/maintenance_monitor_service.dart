@@ -101,11 +101,12 @@ class MaintenanceMonitorService {
     });
   }
 
-  /// Forces a fresh server check bypassing the short memory cache
+  /// Forces a fresh server check bypassing the short memory cache without overlapping active checks
   Future<bool> forceCheckMaintenance() async {
     _maintenanceService.clearCache();
-    _isCheckingMaintenance = false;
-    await _checkMaintenanceStatus(forceRefresh: true);
+    if (!_isCheckingMaintenance) {
+      await _checkMaintenanceStatus(forceRefresh: true);
+    }
     return _maintenanceService.shouldShowMaintenance();
   }
 

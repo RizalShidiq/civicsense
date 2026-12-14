@@ -64,6 +64,10 @@ civicsense/
 ├── mobile/                   # Flutter CivicSense Visual AI mobile app
 │   ├── pubspec.yaml
 │   └── lib/
+├── privacy-worker/           # Python OpenCV face-blurring worker
+│   ├── Dockerfile
+│   ├── requirements.txt
+│   └── worker.py
 └── docs/                     # Architecture & API documentation
 ```
 
@@ -83,7 +87,11 @@ cp .env.example .env
 
 ### 2. Launch with Docker Compose
 ```bash
+# Core stack (Web Command Center + MySQL 8 + phpMyAdmin)
 docker compose up -d --build
+
+# Or include the automated OpenCV face-blurring worker:
+docker compose --profile privacy up -d --build
 ```
 
 - **Web Command Center:** `http://localhost:8080`

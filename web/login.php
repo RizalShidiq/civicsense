@@ -17,7 +17,11 @@ if (isAuthenticated()) {
 $error = '';
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-    if (!verifyCsrfToken()) {
+    $ipLimit = checkRateLimit('web_login_ip', 10, 60);
+    if (!$ipLimit['allowed']) {
+        http_response_code(429);
+        $error = 'Too many login attempts. Please wait ' . (int) $ipLimit['retry_after'] . ' seconds before trying again.';
+    } elseif (!verifyCsrfToken()) {
         $error = 'Session expired or invalid CSRF token. Please try again.';
     } else {
         $username = trim((string) ($_POST['username'] ?? ''));
@@ -26,57 +30,64 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if ($username === '' || $password === '') {
             $error = 'Please enter both username and password.';
         } else {
-            try {
-                // 1. Check Operator / Staff / Pimpinan (`tb_user`)
-                $stmtUser = executeQuery(
-                    'SELECT id_user, nama_user, level, status, password_hash
-                     FROM tb_user
-                     WHERE (username = ? OR email = ?)
-                     LIMIT 1',
-                    [$username, $username]
-                );
-                $user = $stmtUser->fetch();
+            $acctLimit = checkRateLimit('web_login_account', 10, 60, strtolower($username));
+            if (!$acctLimit['allowed']) {
+                http_response_code(429);
+                $error = 'Too many login attempts for this account. Please wait ' . (int) $acctLimit['retry_after'] . ' seconds.';
+            } else {
+                try {
+                    // 1. Check Operator / Staff / Pimpinan (`tb_user`)
+                    $stmtUser = executeQuery(
+                        'SELECT id_user, nama_user, level, status, password_hash
+                         FROM tb_user
+                         WHERE (username = ? OR email = ?)
+                         LIMIT 1',
+                        [$username, $username]
+                    );
+                    $user = $stmtUser->fetch();
 
-                if ($user && $user['status'] === 'Aktif' && password_verify($password, (string) $user['password_hash'])) {
-                    session_regenerate_id(true);
-                    $_SESSION['cid'] = $user['id_user'];
-                    $_SESSION['cnama'] = $user['nama_user'];
-                    $_SESSION['cstatus'] = $user['level'];
+                    if ($user && $user['status'] === 'Aktif' && password_verify($password, (string) $user['password_hash'])) {
+                        session_regenerate_id(true);
+                        $_SESSION['cid'] = $user['id_user'];
+                        $_SESSION['cnama'] = $user['nama_user'];
+                        $_SESSION['cstatus'] = $user['level'];
 
-                    executeQuery('UPDATE tb_user SET last_login = NOW() WHERE id_user = ?', [$user['id_user']]);
-                    logActivity($user['id_user'], 'web_login', 'Operator signed in to Command Center');
+                        executeQuery('UPDATE tb_user SET last_login = NOW() WHERE id_user = ?', [$user['id_user']]);
+                        logActivity($user['id_user'], 'web_login', 'Operator signed in to Command Center');
 
-                    header('Location: index.php?mnu=home');
-                    exit;
+                        header('Location: index.php?mnu=home');
+                        exit;
+                    }
+
+                    // 2. Check Citizen Volunteer (`tb_relawan` unified schema)
+                    $stmtVol = executeQuery(
+                        'SELECT id_relawan, nama_relawan, is_active, password_hash
+                         FROM tb_relawan
+                         WHERE (username = ? OR email = ?)
+                         LIMIT 1',
+                        [$username, $username]
+                    );
+                    $vol = $stmtVol->fetch();
+
+                    if ($vol && (int) $vol['is_active'] === 1 && password_verify($password, (string) $vol['password_hash'])) {
+                        session_regenerate_id(true);
+                        $_SESSION['cid'] = $vol['id_relawan'];
+                        $_SESSION['cnama'] = $vol['nama_relawan'];
+                        $_SESSION['cstatus'] = 'Relawan';
+
+                        executeQuery('UPDATE tb_relawan SET last_login = NOW() WHERE id_relawan = ?', [$vol['id_relawan']]);
+                        logActivity($vol['id_relawan'], 'web_login', 'Volunteer signed in to Web Portal');
+
+                        header('Location: index.php?mnu=home');
+                        exit;
+                    }
+
+                    logActivity(null, 'web_login_failed', 'Failed login attempt for identifier: ' . substr($username, 0, 64));
+                    $error = 'Invalid username or password.';
+                } catch (Throwable $e) {
+                    error_log('[CivicSense Login] ' . $e->getMessage());
+                    $error = 'Authentication service is temporarily unavailable.';
                 }
-
-                // 2. Check Citizen Volunteer (`tb_relawan` unified schema)
-                $stmtVol = executeQuery(
-                    'SELECT id_relawan, nama_relawan, is_active, password_hash
-                     FROM tb_relawan
-                     WHERE (username = ? OR email = ?)
-                     LIMIT 1',
-                    [$username, $username]
-                );
-                $vol = $stmtVol->fetch();
-
-                if ($vol && (int) $vol['is_active'] === 1 && password_verify($password, (string) $vol['password_hash'])) {
-                    session_regenerate_id(true);
-                    $_SESSION['cid'] = $vol['id_relawan'];
-                    $_SESSION['cnama'] = $vol['nama_relawan'];
-                    $_SESSION['cstatus'] = 'Relawan';
-
-                    executeQuery('UPDATE tb_relawan SET last_login = NOW() WHERE id_relawan = ?', [$vol['id_relawan']]);
-                    logActivity($vol['id_relawan'], 'web_login', 'Volunteer signed in to Web Portal');
-
-                    header('Location: index.php?mnu=home');
-                    exit;
-                }
-
-                $error = 'Invalid username or password.';
-            } catch (Throwable $e) {
-                error_log('[CivicSense Login] ' . $e->getMessage());
-                $error = 'Authentication service is temporarily unavailable.';
             }
         }
     }

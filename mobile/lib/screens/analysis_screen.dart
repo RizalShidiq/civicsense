@@ -1,3 +1,4 @@
+import 'dart:developer' as developer;
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -67,7 +68,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           deviceInfoStr = '${iosInfo.name} ${iosInfo.model}';
         }
       } catch (e) {
-        print('Error getting device info: $e');
+        developer.log('Error getting device info: $e', name: 'AnalysisScreen');
       }
 
       // Perform AI analysis
@@ -171,15 +172,18 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           _isAnalyzing = false;
         });
       } else {
+        if (!mounted) return;
         setState(() {
           _isAnalyzing = false;
-          _errorMessage = aiResult['error'] ?? 'Analysis failed';
+          _errorMessage = aiResult['error']?.toString() ?? 'Analysis failed';
         });
       }
     } catch (e) {
+      developer.log('Analysis failed: $e', name: 'AnalysisScreen');
+      if (!mounted) return;
       setState(() {
         _isAnalyzing = false;
-        _errorMessage = e.toString();
+        _errorMessage = 'Could not complete visual analysis. Please try again.';
       });
     }
   }
@@ -490,25 +494,25 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            person.position!,
+            person.position,
             style: const TextStyle(fontSize: 14, fontStyle: FontStyle.italic),
           ),
           ...[
             const SizedBox(height: 4),
             Text(
-              person.affiliation!,
+              person.affiliation,
               style: const TextStyle(fontSize: 14),
             ),
           ],
           const SizedBox(height: 4),
           Text(
             'Confidence: ${(person.confidence * 100).toStringAsFixed(1)}%',
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
+            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
           ...[
             const SizedBox(height: 8),
             Text(
-              person.biography!,
+              person.biography,
               style: const TextStyle(fontSize: 13),
             ),
           ],
@@ -609,7 +613,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         ...[
           _buildDetailRow(
             localizations.dateTime,
-            '${metadata.timestamp!.toLocal()}'.split('.')[0],
+            '${metadata.timestamp.toLocal()}'.split('.')[0],
           ),
           const SizedBox(height: 8),
         ],
@@ -624,7 +628,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           ),
           const SizedBox(height: 8),
         ],
-        _buildDetailRow('Device', metadata.deviceInfo!),
+        _buildDetailRow('Device', metadata.deviceInfo),
       ],
     );
   }

@@ -28,8 +28,26 @@ class ServerConfig {
     return raw.endsWith('/') ? raw.substring(0, raw.length - 1) : raw;
   }
 
+  static bool isValidBackendUrl(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      return false;
+    }
+    return uri.scheme == 'https' || uri.scheme == 'http';
+  }
+
+  static bool isCleartextNonLocal(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || uri.scheme != 'http') return false;
+    final host = uri.host.toLowerCase();
+    return host != 'localhost' && host != '127.0.0.1' && host != '10.0.2.2';
+  }
+
   static Future<void> setBackendBaseUrl(String url) async {
     final normalized = url.trim().replaceAll(RegExp(r'/+$'), '');
+    if (!isValidBackendUrl(normalized)) {
+      throw const FormatException('Backend URL must start with http:// or https://');
+    }
     await StorageService.setString(_backendUrlStorageKey, normalized);
   }
 

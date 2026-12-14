@@ -13,6 +13,11 @@
 
 require_once __DIR__ . '/env.php';
 
+if (PHP_SAPI !== 'cli' && realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === __FILE__) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
 define('DB_HOST', (string) env('DB_HOST', '127.0.0.1'));
 define('DB_PORT', (string) env('DB_PORT', '3306'));
 define('DB_NAME', (string) env('DB_NAME', 'civicsense_db'));
@@ -20,7 +25,8 @@ define('DB_USER', (string) env('DB_USER', 'civicsense_user'));
 define('DB_PASS', (string) env('DB_PASS', ''));
 define('DB_CHARSET', 'utf8mb4');
 
-define('APP_SECRET', (string) env('APP_SECRET', 'dev-only-insecure-secret-change-me'));
+define('APP_ENV', strtolower((string) env('APP_ENV', 'production')));
+define('APP_SECRET', trim((string) env('APP_SECRET', '')));
 define('APP_URL', rtrim((string) env('APP_URL', 'http://localhost:8080'), '/'));
 define('APP_DEBUG', (bool) env('APP_DEBUG', false));
 
@@ -83,6 +89,27 @@ function executeQuery(string $query, array $params = []): PDOStatement
 function getLastInsertId(): string
 {
     return Database::getConnection()->lastInsertId();
+}
+
+function runInTransaction(callable $callback)
+{
+    $pdo = Database::getConnection();
+    $started = !$pdo->inTransaction();
+    if ($started) {
+        $pdo->beginTransaction();
+    }
+    try {
+        $result = $callback($pdo);
+        if ($started && $pdo->inTransaction()) {
+            $pdo->commit();
+        }
+        return $result;
+    } catch (Throwable $e) {
+        if ($started && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
 }
 
 function testDbConnection(): bool
@@ -203,8 +230,28 @@ function base64UrlDecode(string $data)
     return base64_decode(strtr($data, '-_', '+/'), true);
 }
 
+function getAppSecret(): string
+{
+    $secret = APP_SECRET;
+    $isPlaceholder = $secret === ''
+        || stripos($secret, 'replace-with') === 0
+        || $secret === 'dev-only-insecure-secret-change-me';
+
+    if ($secret === '' || (APP_ENV !== 'development' && ($isPlaceholder || strlen($secret) < 32))) {
+        error_log('[CivicSense Security] APP_SECRET is missing, weak, or still a placeholder.');
+        throw new RuntimeException('Server signing secret is not safely configured.');
+    }
+
+    if ($isPlaceholder || strlen($secret) < 32) {
+        error_log('[CivicSense Security] WARNING: Weak/placeholder APP_SECRET in development mode.');
+    }
+
+    return $secret;
+}
+
 function issueApiToken(array $claims, int $ttlSeconds = 86400 * 7): string
 {
+    $secret = getAppSecret();
     $header = base64UrlEncode(json_encode(['alg' => 'HS256', 'typ' => 'JWT']));
     $now = time();
     $payload = array_merge($claims, [
@@ -212,18 +259,28 @@ function issueApiToken(array $claims, int $ttlSeconds = 86400 * 7): string
         'exp' => $now + $ttlSeconds,
     ]);
     $encodedPayload = base64UrlEncode(json_encode($payload));
-    $signature = base64UrlEncode(hash_hmac('sha256', "$header.$encodedPayload", APP_SECRET, true));
+    $signature = base64UrlEncode(hash_hmac('sha256', "$header.$encodedPayload", $secret, true));
     return "$header.$encodedPayload.$signature";
 }
 
 function verifyApiToken(string $token): ?array
 {
+    try {
+        $secret = getAppSecret();
+    } catch (RuntimeException $e) {
+        return null;
+    }
+
     $parts = explode('.', $token);
     if (count($parts) !== 3) {
         return null;
     }
     [$header, $payload, $sig] = $parts;
-    $expected = base64UrlEncode(hash_hmac('sha256', "$header.$payload", APP_SECRET, true));
+    $decodedHeader = json_decode((string) base64UrlDecode($header), true);
+    if (!is_array($decodedHeader) || ($decodedHeader['alg'] ?? '') !== 'HS256') {
+        return null;
+    }
+    $expected = base64UrlEncode(hash_hmac('sha256', "$header.$payload", $secret, true));
     if (!hash_equals($expected, $sig)) {
         return null;
     }
@@ -276,28 +333,77 @@ function requireServiceKey(string $headerName, string $envKey): void
 // Simple File-Based Rate Limiter
 // =============================================================================
 
-function enforceRateLimit(string $bucket, int $maxRequests = 60, int $windowSeconds = 60): void
+function checkRateLimit(string $bucket, int $maxRequests = 60, int $windowSeconds = 60, ?string $identifier = null): array
 {
-    $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-    $key = hash('sha256', $bucket . '|' . $ip);
+    $id = $identifier ?? ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    $key = hash('sha256', $bucket . '|' . $id);
     $file = sys_get_temp_dir() . '/civicsense_rl_' . $key . '.json';
     $now = time();
 
-    $hits = [];
-    if (is_file($file)) {
-        $raw = @file_get_contents($file);
-        $decoded = json_decode((string) $raw, true);
-        if (is_array($decoded)) {
-            $hits = array_values(array_filter($decoded, static fn($ts) => ($now - (int) $ts) < $windowSeconds));
+    $allowed = true;
+    $remaining = $maxRequests;
+    $resetAt = $now + $windowSeconds;
+    $retryAfter = 0;
+
+    $fp = @fopen($file, 'c+');
+    if ($fp !== false) {
+        if (flock($fp, LOCK_EX)) {
+            $raw = stream_get_contents($fp);
+            $decoded = json_decode((string) $raw, true);
+            $hits = is_array($decoded)
+                ? array_values(array_filter($decoded, static fn($ts) => ($now - (int) $ts) < $windowSeconds))
+                : [];
+
+            if (count($hits) >= $maxRequests) {
+                $allowed = false;
+                $oldest = (int) min($hits);
+                $resetAt = $oldest + $windowSeconds;
+                $retryAfter = max(1, $resetAt - $now);
+                $remaining = 0;
+            } else {
+                $hits[] = $now;
+                $remaining = max(0, $maxRequests - count($hits));
+                $oldest = (int) min($hits);
+                $resetAt = $oldest + $windowSeconds;
+            }
+
+            rewind($fp);
+            ftruncate($fp, 0);
+            fwrite($fp, json_encode($hits));
+            fflush($fp);
+            flock($fp, LOCK_UN);
+        }
+        fclose($fp);
+    }
+
+    if (!headers_sent()) {
+        header('X-RateLimit-Limit: ' . $maxRequests);
+        header('X-RateLimit-Remaining: ' . $remaining);
+        header('X-RateLimit-Reset: ' . $resetAt);
+        if (!$allowed) {
+            header('Retry-After: ' . $retryAfter);
         }
     }
 
-    if (count($hits) >= $maxRequests) {
-        sendResponse(false, 'Too many requests. Please slow down and try again shortly.', null, 429);
-    }
+    return [
+        'allowed' => $allowed,
+        'remaining' => $remaining,
+        'reset_at' => $resetAt,
+        'retry_after' => $retryAfter,
+    ];
+}
 
-    $hits[] = $now;
-    @file_put_contents($file, json_encode($hits), LOCK_EX);
+function enforceRateLimit(string $bucket, int $maxRequests = 60, int $windowSeconds = 60, ?string $identifier = null): void
+{
+    $status = checkRateLimit($bucket, $maxRequests, $windowSeconds, $identifier);
+    if (!$status['allowed']) {
+        sendResponse(
+            false,
+            'Too many requests. Please slow down and try again shortly.',
+            ['retry_after' => $status['retry_after']],
+            429
+        );
+    }
 }
 
 // =============================================================================
@@ -420,30 +526,80 @@ function createImageThumbnail(string $sourcePath, string $destPath, int $maxWidt
 // SSRF Protection for Webhook Media Downloads
 // =============================================================================
 
-function isSafeExternalUrl(string $url): bool
+function resolveSafeExternalUrl(string $url): ?array
 {
     if (!filter_var($url, FILTER_VALIDATE_URL)) {
-        return false;
+        return null;
     }
     $parts = parse_url($url);
-    $scheme = strtolower($parts['scheme'] ?? '');
+    $scheme = strtolower((string) ($parts['scheme'] ?? ''));
     if (!in_array($scheme, ['http', 'https'], true)) {
-        return false;
+        return null;
     }
-    $host = $parts['host'] ?? '';
-    if ($host === '' || strtolower($host) === 'localhost') {
-        return false;
+    $host = trim((string) ($parts['host'] ?? ''), '[]');
+    $hostLower = strtolower($host);
+    if (
+        $host === ''
+        || $hostLower === 'localhost'
+        || substr($hostLower, -10) === '.localhost'
+        || substr($hostLower, -6) === '.local'
+        || substr($hostLower, -9) === '.internal'
+    ) {
+        return null;
     }
-    $ips = @gethostbynamel($host);
-    if (!$ips) {
-        return false;
+
+    $port = isset($parts['port'])
+        ? (int) $parts['port']
+        : ($scheme === 'https' ? 443 : 80);
+    if ($port <= 0 || $port > 65535) {
+        return null;
     }
-    foreach ($ips as $ip) {
-        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-            return false;
+
+    $ips = [];
+    if (filter_var($host, FILTER_VALIDATE_IP)) {
+        $ips[] = $host;
+    } else {
+        $records = @dns_get_record($host, DNS_A | DNS_AAAA);
+        if (is_array($records)) {
+            foreach ($records as $rec) {
+                if (!empty($rec['ip'])) {
+                    $ips[] = (string) $rec['ip'];
+                }
+                if (!empty($rec['ipv6'])) {
+                    $ips[] = (string) $rec['ipv6'];
+                }
+            }
+        }
+        if (empty($ips)) {
+            $v4 = @gethostbynamel($host);
+            if (is_array($v4)) {
+                $ips = $v4;
+            }
         }
     }
-    return true;
+
+    $ips = array_values(array_unique($ips));
+    if (empty($ips)) {
+        return null;
+    }
+
+    foreach ($ips as $ip) {
+        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return null;
+        }
+    }
+
+    return [
+        'host' => $host,
+        'port' => $port,
+        'ip' => $ips[0],
+        'ips' => $ips,
+    ];
+}
+
+function isSafeExternalUrl(string $url): bool
+{
+    return resolveSafeExternalUrl($url) !== null;
 }
 
 // =============================================================================

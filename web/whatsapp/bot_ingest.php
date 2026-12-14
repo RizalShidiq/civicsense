@@ -41,23 +41,45 @@ try {
         }
     }
 
-    $reportId = saveWhatsAppReport($analysis, $mediaInfo);
+    $externalMsgId = sanitizeText($input['external_message_id'] ?? $input['message_id'] ?? '', 120);
+    $dedupKey = $externalMsgId !== '' ? 'bot_' . $externalMsgId : null;
+    if ($dedupKey !== null) {
+        $existingWa = executeQuery(
+            'SELECT id_laporan FROM tb_wa WHERE external_message_id = ? LIMIT 1',
+            [$dedupKey]
+        )->fetch();
+        if ($existingWa) {
+            sendResponse(true, 'Duplicate bot report ignored (idempotent).', [
+                'id_laporan' => $existingWa['id_laporan'] !== null ? (int) $existingWa['id_laporan'] : null,
+                'duplicate' => true,
+            ], 200);
+        }
+    }
 
     $sender = sanitizeText($input['sender'] ?? 'external_bot', 30);
+    $senderName = sanitizeText($input['sender_name'] ?? 'WhatsApp Bot User', 100);
     $textMsg = sanitizeText($input['text_message'] ?? ($analysis['what'] ?? ''), 4000);
-    executeQuery(
-        'INSERT INTO tb_wa (id_laporan, tanggal, jam, nama_wa, no_hp, pesan_type, pesan, media_path, status, keterangan)
-         VALUES (?, CURDATE(), CURTIME(), ?, ?, ?, ?, ?, "Valid", ?)',
-        [
-            $reportId,
-            sanitizeText($input['sender_name'] ?? 'WhatsApp Bot User', 100),
-            $sender,
-            $mediaInfo ? $mediaInfo['media_type'] : 'text',
-            $textMsg,
-            $mediaInfo['relative_path'] ?? null,
-            "Ingested via bot API -> Report #$reportId",
-        ]
-    );
+
+    $reportId = runInTransaction(static function () use ($analysis, $mediaInfo, $dedupKey, $senderName, $sender, $textMsg): int {
+        $reportId = saveWhatsAppReport($analysis, $mediaInfo);
+
+        executeQuery(
+            'INSERT INTO tb_wa (external_message_id, id_laporan, tanggal, jam, nama_wa, no_hp, pesan_type, pesan, media_path, status, keterangan)
+             VALUES (?, ?, CURDATE(), CURTIME(), ?, ?, ?, ?, ?, "Valid", ?)',
+            [
+                $dedupKey,
+                $reportId,
+                $senderName,
+                $sender,
+                $mediaInfo ? $mediaInfo['media_type'] : 'text',
+                $textMsg,
+                $mediaInfo['relative_path'] ?? null,
+                "Ingested via bot API -> Report #$reportId",
+            ]
+        );
+
+        return $reportId;
+    });
 
     sendResponse(true, 'Bot report ingested successfully.', [
         'id_laporan' => $reportId,

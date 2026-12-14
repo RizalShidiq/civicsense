@@ -4,6 +4,7 @@ import '../config/server_config.dart';
 import '../services/api_key_service.dart';
 import '../services/backend_service.dart';
 import '../services/storage_service.dart';
+import 'auth_screen.dart';
 import 'camera_screen.dart';
 
 /// First-launch onboarding screen: configure Gemini API key (stored encrypted)
@@ -40,6 +41,18 @@ class _SetupApiScreenState extends State<SetupApiScreen> {
     try {
       final url = _backendController.text.trim();
       if (url.isNotEmpty) {
+        if (!ServerConfig.isValidBackendUrl(url)) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Backend URL must start with https:// or http://'),
+                backgroundColor: AppColors.error,
+              ),
+            );
+          }
+          setState(() => _isSaving = false);
+          return;
+        }
         await ServerConfig.setBackendBaseUrl(url);
       }
 
@@ -76,7 +89,18 @@ class _SetupApiScreenState extends State<SetupApiScreen> {
   }
 
   Future<void> _testBackend() async {
-    await ServerConfig.setBackendBaseUrl(_backendController.text.trim());
+    final url = _backendController.text.trim();
+    if (!ServerConfig.isValidBackendUrl(url)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter a valid URL starting with https:// or http://'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+    await ServerConfig.setBackendBaseUrl(url);
     final ok = await _backendService.testConnection();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -162,6 +186,26 @@ class _SetupApiScreenState extends State<SetupApiScreen> {
                     child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                   )
                 : const Text('Save & Launch Camera'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _isSaving
+                ? null
+                : () async {
+                    final url = _backendController.text.trim();
+                    if (ServerConfig.isValidBackendUrl(url)) {
+                      await ServerConfig.setBackendBaseUrl(url);
+                    }
+                    if (!mounted) return;
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const AuthScreen()),
+                    );
+                  },
+            icon: const Icon(Icons.login),
+            label: const Text('Sign In / Register Volunteer Account (Optional)'),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
           ),
           const SizedBox(height: 12),
           TextButton(
